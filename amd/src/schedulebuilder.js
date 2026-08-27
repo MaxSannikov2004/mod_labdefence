@@ -425,6 +425,7 @@ define(['core/ajax', 'core/str', 'core/notification'],
                 rules = [{weekday: weekdayFromIso(localToIso(fromSource.value)), from: '16:00', to: '19:00'}];
             }
             let existing = [];
+            let calendarBusy = [];
             let existingRequest = 0;
 
             const shell = document.createElement('div');
@@ -509,7 +510,8 @@ define(['core/ajax', 'core/str', 'core/notification'],
             const legend = document.createElement('div');
             legend.className = 'labdefence-planner-legend';
             legend.innerHTML = '<span><i class="is-new"></i>' + strings.newAvailability + '</span>' +
-                '<span><i class="is-existing"></i>' + strings.existingAvailability + '</span>';
+                '<span><i class="is-existing"></i>' + strings.existingAvailability + '</span>' +
+                '<span><i class="is-calendar-busy"></i>' + strings.calendarBusy + '</span>';
             canvas.appendChild(legend);
             const grid = document.createElement('div');
             grid.className = 'labdefence-planner-grid';
@@ -852,34 +854,241 @@ define(['core/ajax', 'core/str', 'core/notification'],
             };
 
             const existingGrouped = () => {
-                const groups = {};
-                const singleDate = localToIso(fromControl.input.value);
-                const selectedTrainerIds = new Set(selectedValues(form, 'trainerids[]').concat(selectedValues(form, 'trainerids')));
+                const selectedTrainerIds = new Set(
+                    selectedValues(form, 'trainerids[]').concat(selectedValues(form, 'trainerids'))
+                );
+                const segments = [];
+
                 existing.forEach(slot => {
-                    const datekey = dateKeyForTimestamp(parseInt(slot.starttime, 10), timezone);
+                    const timestamp = parseInt(slot.starttime, 10);
+                    const datekey = dateKeyForTimestamp(timestamp, timezone);
+                    const singleDate = localToIso(fromControl.input.value);
                     if (mode === 'single' && datekey !== singleDate) {
                         return;
                     }
-                    const slotTrainerIds = (slot.trainerids || []).map(id => parseInt(id, 10))
+
+                    let slotTrainerIds = (slot.trainerids || []).map(id => parseInt(id, 10))
                         .filter(id => Number.isFinite(id) && id > 0);
-                    if (selectedTrainerIds.size && !slotTrainerIds.some(id => selectedTrainerIds.has(id))) {
-                        return;
-                    }
-                    const day = weekdayForTimestamp(parseInt(slot.starttime, 10), timezone);
-                    const start = minutesForTimestamp(parseInt(slot.starttime, 10), timezone);
-                    const duration = Math.max(300, parseInt(slot.duration, 10));
-                    const key = day + ':' + start + ':' + duration;
-                    if (!groups[key]) {
-                        groups[key] = {day: day, start: start, duration: duration, count: 0, trainerids: new Set()};
-                    }
-                    groups[key].count += 1;
-                    slotTrainerIds.forEach(id => {
-                        if (!selectedTrainerIds.size || selectedTrainerIds.has(id)) {
-                            groups[key].trainerids.add(id);
+                    if (selectedTrainerIds.size) {
+                        slotTrainerIds = slotTrainerIds.filter(id => selectedTrainerIds.has(id));
+                        if (!slotTrainerIds.length) {
+                            return;
                         }
+                    }
+                    slotTrainerIds.sort((a, b) => a - b);
+
+                    const start = minutesForTimestamp(timestamp, timezone);
+                    const duration = Math.max(300, parseInt(slot.duration, 10));
+                    const end = start + Math.ceil(duration / 60);
+                    segments.push({
+                        datekey: datekey,
+                        day: weekdayForTimestamp(timestamp, timezone),
+                        start: start,
+                        end: end,
+                        count: 1,
+                        trainerids: slotTrainerIds,
+                        signature: slotTrainerIds.join(','),
+                        location: String(slot.location || '').trim()
                     });
                 });
+
+                // First merge directly adjacent/overlapping slots on the same real date for
+                // the same trainer set. A dense 15-minute series then becomes one readable
+                // availability range instead of a stack of tiny grey bars.
+                segments.sort((a, b) =>
+                    a.datekey.localeCompare(b.datekey) ||
+                    a.signature.localeCompare(b.signature) ||
+                    a.location.localeCompare(b.location) ||
+                    a.start - b.start || a.end - b.end
+                );
+                const merged = [];
+                segments.forEach(segment => {
+                    const previous = merged.length ? merged[merged.length - 1] : null;
+                    if (previous &&
+                            previous.datekey === segment.datekey &&
+                            previous.signature === segment.signature &&
+                            previous.location === segment.location &&
+                            segment.start <= previous.end) {
+                        previous.end = Math.max(previous.end, segment.end);
+                        previous.count += segment.count;
+                        return;
+                    }
+                    merged.push(Object.assign({}, segment));
+                });
+
+                // The weekly canvas may cover several calendar weeks. Identical ranges on
+                // the same weekday are intentionally aggregated into one visual block, with
+                // the number of underlying dates retained in the details.
+                const groups = {};
+                merged.forEach(segment => {
+                    const key = [
+                        segment.day, segment.start, segment.end, segment.signature, segment.location
+                    ].join(':');
+                    if (!groups[key]) {
+                        groups[key] = {
+                            day: segment.day,
+                            start: segment.start,
+                            end: segment.end,
+                            duration: (segment.end - segment.start) * 60,
+                            count: 0,
+                            trainerids: new Set(segment.trainerids),
+                            dates: new Set(),
+                            locations: new Set()
+                        };
+                    }
+                    groups[key].count += segment.count;
+                    groups[key].dates.add(segment.datekey);
+                    if (segment.location) {
+                        groups[key].locations.add(segment.location);
+                    }
+                });
                 return Object.values(groups);
+            };
+
+            const calendarBusyGrouped = () => {
+                const groups = {};
+                const singleDate = localToIso(fromControl.input.value);
+                calendarBusy.forEach(item => {
+                    const startTs = parseInt(item.starttime, 10);
+                    const endTs = Math.max(startTs + 60, parseInt(item.endtime, 10));
+                    const datekey = dateKeyForTimestamp(startTs, timezone);
+                    if (mode === 'single' && datekey !== singleDate) {
+                        return;
+                    }
+                    const day = weekdayForTimestamp(startTs, timezone);
+                    const start = minutesForTimestamp(startTs, timezone);
+                    const durationMinutes = Math.max(1, Math.ceil((endTs - startTs) / 60));
+                    const end = start + durationMinutes;
+                    const trainerid = parseInt(item.trainerid, 10);
+                    const key = [day, start, end, trainerid].join(':');
+                    if (!groups[key]) {
+                        groups[key] = {
+                            day: day,
+                            start: start,
+                            end: end,
+                            trainerids: new Set([trainerid]),
+                            dates: new Set(),
+                            count: 0
+                        };
+                    }
+                    groups[key].dates.add(datekey);
+                    groups[key].count += 1;
+                });
+                return Object.values(groups);
+            };
+
+            const existingTitle = (row, labels) => {
+                const names = Array.from(row.trainerids).map(id => labels[id] || ('#' + id));
+                const timeText = formatMinutes(row.start) + '–' + formatMinutes(row.end);
+                const pieces = [timeText];
+                if (names.length) {
+                    pieces.push(strings.existingTeachers.replace('{$a}', names.join(', ')));
+                }
+                pieces.push(strings.existingCount.replace('{$a}', String(row.count)));
+                if (row.locations && row.locations.size) {
+                    pieces.push(strings.existingLocation.replace('{$a}', Array.from(row.locations).join(', ')));
+                }
+                if (row.dates && row.dates.size) {
+                    pieces.push(strings.existingDates.replace('{$a}',
+                        Array.from(row.dates).sort().map(isoToLocal).join(', ')));
+                }
+                return pieces.join(' · ');
+            };
+
+            const openExistingDetails = (row, anchor, labels) => {
+                closeRangePopover();
+
+                const popover = document.createElement('div');
+                popover.className = 'labdefence-planner-range-popover labdefence-planner-existing-popover';
+                popover.setAttribute('role', 'dialog');
+                popover.setAttribute('aria-modal', 'false');
+                popover.setAttribute('aria-label', strings.existingDetails);
+
+                const head = document.createElement('div');
+                head.className = 'labdefence-planner-range-popover-head';
+                const title = document.createElement('div');
+                title.className = 'labdefence-planner-range-popover-title';
+                const strong = document.createElement('strong');
+                strong.textContent = strings.existingDetails;
+                const time = document.createElement('span');
+                time.textContent = formatMinutes(row.start) + '–' + formatMinutes(row.end);
+                title.appendChild(strong);
+                title.appendChild(time);
+                const close = document.createElement('button');
+                close.type = 'button';
+                close.className = 'labdefence-planner-range-popover-close';
+                close.setAttribute('aria-label', strings.close);
+                close.textContent = '×';
+                head.appendChild(title);
+                head.appendChild(close);
+                popover.appendChild(head);
+
+                const details = document.createElement('div');
+                details.className = 'labdefence-planner-existing-details';
+                const names = Array.from(row.trainerids).map(id => labels[id] || ('#' + id));
+                [
+                    names.length ? strings.existingTeachers.replace('{$a}', names.join(', ')) : '',
+                    strings.existingCount.replace('{$a}', String(row.count)),
+                    row.locations && row.locations.size
+                        ? strings.existingLocation.replace('{$a}', Array.from(row.locations).join(', ')) : '',
+                    row.dates && row.dates.size
+                        ? strings.existingDates.replace('{$a}', Array.from(row.dates).sort().map(isoToLocal).join(', ')) : ''
+                ].filter(Boolean).forEach(text => {
+                    const line = document.createElement('div');
+                    line.textContent = text;
+                    details.appendChild(line);
+                });
+                popover.appendChild(details);
+                document.body.appendChild(popover);
+
+                const positionPopover = () => {
+                    if (!document.body.contains(popover)) {
+                        return;
+                    }
+                    const rect = anchor.getBoundingClientRect();
+                    const margin = 12;
+                    const width = Math.min(390, window.innerWidth - margin * 2);
+                    popover.style.width = width + 'px';
+                    popover.classList.remove('is-before-anchor');
+                    const measured = popover.getBoundingClientRect();
+                    let left = rect.right + margin;
+                    if (left + width > window.innerWidth - margin) {
+                        left = rect.left - width - margin;
+                        popover.classList.add('is-before-anchor');
+                    }
+                    left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
+                    let top = rect.top;
+                    if (top + measured.height > window.innerHeight - margin) {
+                        top = window.innerHeight - measured.height - margin;
+                    }
+                    top = Math.max(margin, top);
+                    popover.style.left = Math.round(left) + 'px';
+                    popover.style.top = Math.round(top) + 'px';
+                };
+                positionPopover();
+
+                const outsideHandler = event => {
+                    if (!popover.contains(event.target) && !anchor.contains(event.target)) {
+                        closeRangePopover();
+                    }
+                };
+                const keyHandler = event => {
+                    if (event.key === 'Escape') {
+                        closeRangePopover();
+                    }
+                };
+                activeRangePopover = {
+                    popover: popover,
+                    outsideHandler: outsideHandler,
+                    keyHandler: keyHandler,
+                    positionHandler: positionPopover
+                };
+                window.addEventListener('resize', positionPopover);
+                window.addEventListener('scroll', positionPopover, true);
+                setTimeout(() => document.addEventListener('pointerdown', outsideHandler, true), 0);
+                document.addEventListener('keydown', keyHandler, true);
+                close.addEventListener('click', closeRangePopover);
+                close.focus();
             };
 
             const renderGrid = () => {
@@ -900,6 +1109,7 @@ define(['core/ajax', 'core/str', 'core/notification'],
                 lanes.style.gridTemplateColumns = 'repeat(' + days.length + ', minmax(7.5rem, 1fr))';
                 grid.appendChild(lanes);
                 const existingRows = existingGrouped();
+                const busyRows = calendarBusyGrouped();
                 days.forEach(day => {
                     const lane = document.createElement('div');
                     lane.className = 'labdefence-planner-lane';
@@ -923,27 +1133,65 @@ define(['core/ajax', 'core/str', 'core/notification'],
                         hit.addEventListener('click', () => openRuleEditor(day, minute, -1, hit));
                         track.appendChild(hit);
                     }
-                    existingRows.filter(row => row.day === day).forEach(row => {
+                    busyRows.filter(row => row.day === day).forEach(row => {
                         const start = Math.max(GRID_START, row.start);
-                        const end = Math.min(GRID_END, row.start + Math.ceil(row.duration / 60));
+                        const end = Math.min(GRID_END, row.end);
                         if (end <= start) {
                             return;
                         }
                         const block = document.createElement('div');
+                        block.className = 'labdefence-planner-block labdefence-planner-block--calendar-busy';
+                        block.style.top = (((start - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
+                        block.style.height = Math.max(10, ((end - start) / 60) * HOUR_HEIGHT) + 'px';
+                        const names = Array.from(row.trainerids).map(id => labels[id] || ('#' + id));
+                        const timeText = formatMinutes(row.start) + '–' + formatMinutes(row.end);
+                        block.title = timeText + (names.length ? ' · ' + names.join(', ') : '') +
+                            ' · ' + strings.calendarBusyDetail;
+                        block.setAttribute('tabindex', '0');
+                        block.setAttribute('role', 'note');
+                        block.setAttribute('aria-label', block.title);
+                        if (((end - start) / 60) * HOUR_HEIGHT >= 28) {
+                            block.textContent = timeText + ' · ' + strings.calendarBusy;
+                        } else {
+                            block.classList.add('is-compact');
+                        }
+                        track.appendChild(block);
+                    });
+                    existingRows.filter(row => row.day === day).forEach(row => {
+                        const start = Math.max(GRID_START, row.start);
+                        const end = Math.min(GRID_END, row.end);
+                        if (end <= start) {
+                            return;
+                        }
+                        const block = document.createElement('button');
+                        block.type = 'button';
                         block.className = 'labdefence-planner-block labdefence-planner-block--existing';
                         block.style.top = (((start - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
                         const existingHeight = Math.max(10, ((end - start) / 60) * HOUR_HEIGHT);
                         block.style.height = existingHeight + 'px';
                         const names = Array.from(row.trainerids).map(id => labels[id] || ('#' + id));
-                        const timeText = formatMinutes(row.start) + '–' + formatMinutes(row.start + Math.round(row.duration / 60));
-                        block.title = timeText + (names.length ? ' · ' + names.join(', ') : '') +
-                            (row.count > 1 ? ' · ×' + row.count : '');
+                        const timeText = formatMinutes(row.start) + '–' + formatMinutes(row.end);
+                        block.title = existingTitle(row, labels);
+                        block.setAttribute('aria-label', block.title);
                         if (existingHeight >= 28) {
-                            block.textContent = timeText + ' · ' + strings.existingSlot + (row.count > 1 ? ' ×' + row.count : '');
+                            const primary = document.createElement('span');
+                            primary.className = 'labdefence-planner-existing-primary';
+                            primary.textContent = timeText;
+                            const secondary = document.createElement('span');
+                            secondary.className = 'labdefence-planner-existing-secondary';
+                            secondary.textContent = names.length ? names.join(', ') : strings.existingSlot;
+                            if (row.count > 1) {
+                                secondary.textContent += ' · ×' + row.count;
+                            }
+                            block.appendChild(primary);
+                            block.appendChild(secondary);
                         } else {
                             block.classList.add('is-compact');
-                            block.setAttribute('aria-label', block.title);
                         }
+                        block.addEventListener('click', event => {
+                            event.stopPropagation();
+                            openExistingDetails(row, block, labels);
+                        });
                         track.appendChild(block);
                     });
                     rules.forEach((rule, index) => {
@@ -960,12 +1208,31 @@ define(['core/ajax', 'core/str', 'core/notification'],
                         const block = document.createElement('button');
                         block.type = 'button';
                         block.className = 'labdefence-planner-block labdefence-planner-block--new';
+                        const selectedTeacherIds = selectedValues(form, 'trainerids[]')
+                            .concat(selectedValues(form, 'trainerids'));
+                        const overlapsExisting = selectedTeacherIds.length > 0 && existingRows.some(row =>
+                            row.day === day && from < row.end && to > row.start
+                        );
+                        const overlapsCalendar = selectedTeacherIds.length > 0 && busyRows.some(row =>
+                            row.day === day && from < row.end && to > row.start &&
+                            Array.from(row.trainerids).some(id => selectedTeacherIds.includes(id))
+                        );
+                        if (overlapsExisting || overlapsCalendar) {
+                            block.classList.add('has-conflict');
+                            block.title = overlapsCalendar ? strings.calendarBusyDetail : strings.overlapDetail;
+                        }
                         block.style.top = (((visibleFrom - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
                         block.style.height = Math.max(36, ((visibleTo - visibleFrom) / 60) * HOUR_HEIGHT) + 'px';
                         const blockLabel = document.createElement('span');
                         blockLabel.className = 'labdefence-planner-block-label';
                         blockLabel.textContent = rule.from + '–' + rule.to;
                         block.appendChild(blockLabel);
+                        if (overlapsExisting || overlapsCalendar) {
+                            const warning = document.createElement('span');
+                            warning.className = 'labdefence-planner-overlap-badge';
+                            warning.textContent = '⚠ ' + (overlapsCalendar ? strings.calendarBusy : strings.overlap);
+                            block.appendChild(warning);
+                        }
                         ['start', 'end'].forEach(edge => {
                             const handle = document.createElement('span');
                             handle.className = 'labdefence-planner-resize-handle labdefence-planner-resize-handle--' + edge;
@@ -1060,6 +1327,7 @@ define(['core/ajax', 'core/str', 'core/notification'],
                 const requestedTo = mode === 'single' ? fromIso : localToIso(toControl.input.value);
                 if (!fromIso || !requestedTo || fromIso > requestedTo) {
                     existing = [];
+                    calendarBusy = [];
                     renderGrid();
                     return;
                 }
@@ -1074,17 +1342,29 @@ define(['core/ajax', 'core/str', 'core/notification'],
                     return;
                 }
                 try {
-                    const rows = await Ajax.call([{
+                    const trainerids = selectedValues(form, 'trainerids[]').concat(selectedValues(form, 'trainerids'));
+                    const calls = [{
                         methodname: 'mod_labdefence_get_schedule_range',
                         args: {cmid: cmid, from: fromTs, to: toTs, trainerid: 0}
-                    }])[0];
+                    }];
+                    if (trainerids.length) {
+                        calls.push({
+                            methodname: 'mod_labdefence_get_trainer_busy_range',
+                            args: {cmid: cmid, from: fromTs, to: toTs, trainerids: trainerids}
+                        });
+                    }
+                    const promises = Ajax.call(calls);
+                    const rows = await promises[0];
+                    const busy = trainerids.length ? await promises[1] : [];
                     if (request === existingRequest) {
                         existing = rows || [];
+                        calendarBusy = busy || [];
                         renderGrid();
                     }
                 } catch (e) {
                     if (request === existingRequest) {
                         existing = [];
+                        calendarBusy = [];
                         renderGrid();
                     }
                 }
@@ -1294,7 +1574,16 @@ define(['core/ajax', 'core/str', 'core/notification'],
                     {key: 'schedulecapacity', component: 'labdefence'},
                     {key: 'plannerslotcount', component: 'labdefence'},
                     {key: 'scheduletrainers', component: 'labdefence'},
-                    {key: 'plannerslotcountinput', component: 'labdefence'}
+                    {key: 'plannerslotcountinput', component: 'labdefence'},
+                    {key: 'plannerexistingdetails', component: 'labdefence'},
+                    {key: 'plannerexistingteachers', component: 'labdefence'},
+                    {key: 'plannerexistingcount', component: 'labdefence'},
+                    {key: 'plannerexistinglocation', component: 'labdefence'},
+                    {key: 'plannerexistingdates', component: 'labdefence'},
+                    {key: 'planneroverlap', component: 'labdefence'},
+                    {key: 'planneroverlapdetail', component: 'labdefence'},
+                    {key: 'plannercalendarbusy', component: 'labdefence'},
+                    {key: 'plannercalendarbusydetail', component: 'labdefence'}
                 ]);
                 const strings = {
                     whenTitle: values[0], whenHint: values[1], single: values[2], weekly: values[3],
@@ -1311,7 +1600,10 @@ define(['core/ajax', 'core/str', 'core/notification'],
                     parametersTitle: values[41], parametersHint: values[42], placeTitle: values[43],
                     placeHint: values[44], reviewTitle: values[45], close: values[46], reviewTitleCompact: values[47],
                     durationMinutes: values[48], gapMinutes: values[49], capacity: values[50], slotCount: values[51],
-                    trainersTitle: values[52], slotCountInput: values[53]
+                    trainersTitle: values[52], slotCountInput: values[53], existingDetails: values[54],
+                    existingTeachers: values[55], existingCount: values[56], existingLocation: values[57],
+                    existingDates: values[58], overlap: values[59], overlapDetail: values[60],
+                    calendarBusy: values[61], calendarBusyDetail: values[62]
                 };
                 const planner = await createPlanner(cmid, timezone, root, form, target, strings);
                 if (!planner) {
