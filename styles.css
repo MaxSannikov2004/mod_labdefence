@@ -4221,3 +4221,215 @@ body.path-mod-labdefence.labdefence-labdefence-wide-page #region-main {
 .path-mod-labdefence .labdefence-planner-block--calendar-busy.is-compact {
     padding: 0;
 }
+
+/* R23.9.2: parallel-slot filters and density controls. */
+.path-mod-labdefence .labdefence-lab-availability-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem 1rem;
+    margin: .15rem 0 .75rem;
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter {
+    position: relative;
+    z-index: 12;
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-width: 12rem;
+    list-style: none;
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter > summary::-webkit-details-marker {
+    display: none;
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter > summary::after {
+    content: "▾";
+    margin-left: auto;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    font-size: .72rem;
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter[open] > summary::after {
+    transform: rotate(180deg);
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter-panel {
+    position: absolute;
+    top: calc(100% + .35rem);
+    left: 0;
+    width: min(24rem, 82vw);
+    padding: .55rem;
+    background: #fff;
+    border: 1px solid var(--labdefence-color-border, #E7E7E7);
+    border-radius: var(--labdefence-radius-md, 8px);
+    box-shadow: 0 10px 26px rgba(16, 24, 40, .14);
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter-list {
+    max-height: 16rem;
+    overflow: auto;
+    padding-top: .35rem;
+    border-top: 1px solid var(--labdefence-color-border, #E7E7E7);
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter-option {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    margin: 0;
+    padding: .42rem .45rem;
+    border-radius: .35rem;
+    cursor: pointer;
+    font-size: .78rem;
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter-option:hover {
+    background: var(--labdefence-color-surface-muted, #F7F7F7);
+}
+.path-mod-labdefence .labdefence-lab-teacher-filter-option--all {
+    font-weight: 700;
+}
+.path-mod-labdefence .labdefence-lab-density-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+}
+.path-mod-labdefence .labdefence-lab-density-label {
+    margin-right: .15rem;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    font-size: .74rem;
+    font-weight: 650;
+}
+.path-mod-labdefence .labdefence-lab-slot-cell > small,
+.path-mod-labdefence .labdefence-lab-agenda-option > small {
+    display: block;
+    overflow: hidden;
+    margin-top: .1rem;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    font-size: .63rem;
+    font-weight: 500;
+    line-height: .82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.path-mod-labdefence .labdefence-lab-slot-cell.is-available > small {
+    color: inherit;
+    opacity: .82;
+}
+.path-mod-labdefence .labdefence-lab-slot-table--compact .labdefence-lab-slot-cell {
+    min-height: 2.35rem;
+    height: 2.35rem;
+    padding: .2rem .22rem;
+}
+.path-mod-labdefence .labdefence-lab-slot-table--compact th,
+.path-mod-labdefence .labdefence-lab-slot-table--compact td {
+    padding-top: .22rem !important;
+    padding-bottom: .22rem !important;
+}
+.path-mod-labdefence .labdefence-lab-slot-table-wrap--detailed {
+    max-height: 40rem;
+    overflow: auto;
+}
+.path-mod-labdefence .labdefence-lab-slot-table-wrap--detailed thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #fff;
+}
+.path-mod-labdefence .labdefence-lab-slot-cell.is-filtered-out {
+    visibility: hidden;
+    pointer-events: none;
+}
+.path-mod-labdefence .labdefence-lab-agenda-row.is-filtered-out {
+    display: none;
+}
+.path-mod-labdefence .labdefence-lab-agenda-option {
+    display: grid;
+    min-width: 0;
+    justify-items: start;
+}
+
+/* Builder viewport is independent from the generated slot step. A five-minute slot
+   remains precisely positioned, but it no longer turns the planner into a long list. */
+.path-mod-labdefence .labdefence-planner-view-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .55rem 1rem;
+    margin: -.1rem 0 .65rem 2.55rem;
+    padding: .45rem .55rem;
+    background: var(--labdefence-color-surface-muted, #F7F7F7);
+    border: 1px solid var(--labdefence-color-border, #E7E7E7);
+    border-radius: var(--labdefence-radius-sm, 6px);
+}
+.path-mod-labdefence .labdefence-planner-view-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem;
+}
+.path-mod-labdefence .labdefence-planner-view-label {
+    margin-right: .15rem;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    font-size: .72rem;
+    font-weight: 700;
+}
+.path-mod-labdefence .labdefence-planner-view-button {
+    padding: .28rem .55rem;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    background: #fff;
+    border: 1px solid var(--labdefence-color-border, #D8DDE5);
+    border-radius: .35rem;
+    font-size: .72rem;
+    font-weight: 650;
+}
+.path-mod-labdefence .labdefence-planner-view-button:hover,
+.path-mod-labdefence .labdefence-planner-view-button:focus-visible {
+    border-color: var(--labdefence-color-primary-mid, #C8D3F2);
+    outline: none;
+}
+.path-mod-labdefence .labdefence-planner-view-button.is-active {
+    color: var(--labdefence-color-primary, #1846C7);
+    background: var(--labdefence-color-primary-soft, #EDF0FB);
+    border-color: var(--labdefence-color-primary-mid, #C8D3F2);
+}
+.path-mod-labdefence .labdefence-planner-grid {
+    max-height: 42rem;
+    overflow: auto;
+    align-items: start;
+}
+.path-mod-labdefence .labdefence-planner-day {
+    position: sticky;
+    top: 0;
+    z-index: 7;
+}
+.path-mod-labdefence .labdefence-planner-track {
+    background-color: #fff;
+    background-image: linear-gradient(
+        to bottom,
+        transparent calc(100% - 1px),
+        var(--labdefence-color-border, #E7E7E7) 0
+    );
+    background-repeat: repeat-y;
+    background-size: 100% var(--labdefence-planner-hour-height, 36px);
+}
+
+@media (max-width: 767.98px) {
+    .path-mod-labdefence .labdefence-lab-availability-controls,
+    .path-mod-labdefence .labdefence-planner-view-toolbar {
+        align-items: stretch;
+        margin-left: 0;
+    }
+    .path-mod-labdefence .labdefence-lab-teacher-filter,
+    .path-mod-labdefence .labdefence-lab-teacher-filter > summary {
+        width: 100%;
+    }
+    .path-mod-labdefence .labdefence-lab-density-switch {
+        width: 100%;
+    }
+    .path-mod-labdefence .labdefence-lab-density-switch .labdefence-lab-button {
+        flex: 1 1 0;
+    }
+    .path-mod-labdefence .labdefence-planner-view-toolbar,
+    .path-mod-labdefence .labdefence-planner-view-group {
+        width: 100%;
+    }
+}

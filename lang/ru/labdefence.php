@@ -699,3 +699,19 @@ $string['meetingresourcespageintro'] = 'Сохраните аудитории и
 $string['plannercalendarbusy'] = 'Занято в календаре';
 
 $string['plannercalendarbusydetail'] = 'У выбранного преподавателя в это время уже есть другое событие Moodle. Название события скрыто; проверьте расписание преподавателя перед созданием слотов.';
+
+// R23.9.2 — parallel availability filters and compact density.
+$string['laboptionscount'] = 'Вариантов: {$a}';
+$string['labteacherfilterlabel'] = 'Преподаватели:';
+$string['labteacherfilterall'] = 'Все';
+$string['labteacherfilterselected'] = 'Выбрано: {$a}';
+$string['labteacherfilterallteachers'] = 'Все преподаватели';
+$string['labdensitylabel'] = 'Плотность';
+$string['labdensitycompact'] = 'Компактно';
+$string['labdensitydetailed'] = 'Подробно';
+$string['plannerdisplayscope'] = 'Показывать занятость';
+$string['plannerdisplayall'] = 'Все принимающие';
+$string['plannerdisplayselected'] = 'Только выбранные';
+$string['plannerdensity'] = 'Плотность';
+$string['plannercompact'] = 'Компактно';
+$string['plannerdetailed'] = 'Подробно';

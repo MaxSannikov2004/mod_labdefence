@@ -1235,3 +1235,19 @@ $string['meetingresourcespageintro'] = 'Save rooms and persistent online meeting
 $string['plannercalendarbusy'] = 'Busy in calendar';
 
 $string['plannercalendarbusydetail'] = 'The selected trainer already has another Moodle calendar event at this time. The event title is hidden; check the trainer timetable before creating slots.';
+
+// R23.9.2 — parallel availability filters and compact density.
+$string['laboptionscount'] = 'Options: {$a}';
+$string['labteacherfilterlabel'] = 'Teachers:';
+$string['labteacherfilterall'] = 'All';
+$string['labteacherfilterselected'] = 'Selected: {$a}';
+$string['labteacherfilterallteachers'] = 'All teachers';
+$string['labdensitylabel'] = 'Density';
+$string['labdensitycompact'] = 'Compact';
+$string['labdensitydetailed'] = 'Detailed';
+$string['plannerdisplayscope'] = 'Show availability';
+$string['plannerdisplayall'] = 'All trainers';
+$string['plannerdisplayselected'] = 'Selected only';
+$string['plannerdensity'] = 'Density';
+$string['plannercompact'] = 'Compact';
+$string['plannerdetailed'] = 'Detailed';
