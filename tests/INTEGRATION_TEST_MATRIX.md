@@ -1,5 +1,11 @@
 # Integrity regression matrix (Moodle 4.4–5.2)
 
+> **R23.9+ standalone note:** numbered cases below that explicitly exercise the old waiting queue,
+> `labdefencemode`, `userslotsmin/userslotsmax`, or legacy-to-Lab-Defence mode transitions are retained
+> only as historical migration context. They are **not runtime acceptance cases for build 2026082703**,
+> because those schema/features are removed. Use the R23.9/R23.9.1 gate at the end of this file for
+> final standalone acceptance.
+
 Run this matrix against a copy of production data after upgrading from a version below `2026062704`.
 
 1. Send two concurrent POST registrations for the last free `labdefence_slots` row; exactly one appointment must exist.
@@ -252,3 +258,15 @@ Run the following in addition to the historical integrity matrix. Critical cases
 142. KonturTalk requires an HTTPS URL and snapshots the visible location label as `КонтурТолк`.
 143. Upgrade disables unsupported legacy reusable resources and clears their default flag without deleting rows or changing existing slot snapshots.
 144. Restore of an older backup preserves unsupported meeting-resource provenance as disabled rows while current resource selectors expose only Classroom/KonturTalk.
+
+
+## R23.9 / R23.9.1 standalone final acceptance (2026082703)
+
+145. Fresh-install build `2026082703`; verify `labdefence_slot_queues` and the fields `queue`, `userslotsmin`, `userslotsmax`, `gradeaggregationmethod`, `labdefencemode`, `labdefencemaxactive` do not exist and ordinary booking/schedule pages complete without SQL errors.
+146. Upgrade a copy that has R23.9 preview build `2026082701`; verify savepoints `2026082702` and `2026082703` execute, the compatibility queue table/fields are removed, and no historical queue calendar events remain.
+147. Restore an old backup containing `<queue>` and Organizer compatibility fields into build `2026082703`; restore must complete without recreating queue state/table and the restored activity must open, back up again and pass Privacy API operations.
+148. In Visual Schedule Builder with no trainer selected, pre-existing slots show trainer identity in hover/click details. A contiguous same-trainer/same-place 15-minute series is rendered as one time range with the underlying slot count; different trainers or different places are not merged into one misleading range.
+149. Select a trainer who has an overlapping Lab Defence slot and verify the draft range gets an overlap warning before Preview. Then create an overlapping personal Moodle calendar event for that trainer and verify Builder shows only a privacy-safe “busy” overlay/warning (no event title/details); authoritative Preview still reports the conflict/warning consistently.
+150. Open **Trainer schedule / Расписание преподавателей** on an empty day. Verify the Monday–Sunday strip, per-day counts, previous/next week, Today and native date picker work; selecting another day keeps trainer columns stable from the week context and the dense day table renders that day only.
+151. Open **Laboratory works** and **Meeting places** as a coordinator. Verify each page has one compact page title, common card/action/button styling, Moodle icons, no duplicate explanatory heading, and keyboard-visible focus on interactive actions.
+152. On an isolated staging site, seed `cli/r23_scenario.php --profile=load`, run `cli/r23_benchmark.php`, then run `tests/load/k6_labdefence.js` from a separate load-generator host. Start at 10/3/1 VUs, then step toward the expected pilot peak while monitoring PHP/web workers, DB/slow queries, MUC/Redis and HTTP 5xx. The harness must remain read-only and generated QA data must be cleaned up afterwards.

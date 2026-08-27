@@ -686,6 +686,7 @@ function r23_print_seed_result(array $result): void {
         echo '- Students/bookings: ' . count($result['students']) . "\n";
         echo "- Schedule: Monday–Friday, 09:00–19:00 UTC, 15-minute slots.\n";
         echo "- Run cli/r23_benchmark.php against this course after caches are warm.\n";
+        echo "- For real HTTP concurrency, run tests/load/k6_labdefence.js from a separate load-generator host.\n";
     }
     if ($result['profile'] === 'smoke') {
         echo "\nSmoke assertions seeded:\n";
