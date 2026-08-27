@@ -13,7 +13,8 @@ define(['core/ajax', 'core/str', 'core/notification'],
     function(Ajax, Str, Notification) {
         'use strict';
 
-        const HOUR_HEIGHT = 64;
+        const COMPACT_HOUR_HEIGHT = 36;
+        const DETAILED_HOUR_HEIGHT = 64;
         const GRID_START = 8 * 60;
         const GRID_END = 22 * 60;
         const MAX_EXISTING_RANGE_DAYS = 42;
@@ -427,6 +428,10 @@ define(['core/ajax', 'core/str', 'core/notification'],
             let existing = [];
             let calendarBusy = [];
             let existingRequest = 0;
+            let density = 'compact';
+            let displayScope = selectedValues(form, 'trainerids[]').concat(selectedValues(form, 'trainerids')).length
+                ? 'selected' : 'all';
+            let hourHeight = COMPACT_HOUR_HEIGHT;
 
             const shell = document.createElement('div');
             shell.className = 'labdefence-planner-shell';
@@ -513,6 +518,41 @@ define(['core/ajax', 'core/str', 'core/notification'],
                 '<span><i class="is-existing"></i>' + strings.existingAvailability + '</span>' +
                 '<span><i class="is-calendar-busy"></i>' + strings.calendarBusy + '</span>';
             canvas.appendChild(legend);
+
+            const viewToolbar = document.createElement('div');
+            viewToolbar.className = 'labdefence-planner-view-toolbar';
+            const scopeGroup = document.createElement('div');
+            scopeGroup.className = 'labdefence-planner-view-group';
+            const scopeLabel = document.createElement('span');
+            scopeLabel.className = 'labdefence-planner-view-label';
+            scopeLabel.textContent = strings.displayScope;
+            scopeGroup.appendChild(scopeLabel);
+            [['all', strings.displayAll], ['selected', strings.displaySelected]].forEach(item => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'labdefence-planner-view-button';
+                button.dataset.displayScope = item[0];
+                button.textContent = item[1];
+                scopeGroup.appendChild(button);
+            });
+            const densityGroup = document.createElement('div');
+            densityGroup.className = 'labdefence-planner-view-group';
+            const densityLabel = document.createElement('span');
+            densityLabel.className = 'labdefence-planner-view-label';
+            densityLabel.textContent = strings.density;
+            densityGroup.appendChild(densityLabel);
+            [['compact', strings.compact], ['detailed', strings.detailed]].forEach(item => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'labdefence-planner-view-button';
+                button.dataset.density = item[0];
+                button.textContent = item[1];
+                densityGroup.appendChild(button);
+            });
+            viewToolbar.appendChild(scopeGroup);
+            viewToolbar.appendChild(densityGroup);
+            canvas.appendChild(viewToolbar);
+
             const grid = document.createElement('div');
             grid.className = 'labdefence-planner-grid';
             canvas.appendChild(grid);
@@ -858,6 +898,9 @@ define(['core/ajax', 'core/str', 'core/notification'],
                     selectedValues(form, 'trainerids[]').concat(selectedValues(form, 'trainerids'))
                 );
                 const segments = [];
+                if (displayScope === 'selected' && !selectedTrainerIds.size) {
+                    return segments;
+                }
 
                 existing.forEach(slot => {
                     const timestamp = parseInt(slot.starttime, 10);
@@ -869,7 +912,7 @@ define(['core/ajax', 'core/str', 'core/notification'],
 
                     let slotTrainerIds = (slot.trainerids || []).map(id => parseInt(id, 10))
                         .filter(id => Number.isFinite(id) && id > 0);
-                    if (selectedTrainerIds.size) {
+                    if (displayScope === 'selected' && selectedTrainerIds.size) {
                         slotTrainerIds = slotTrainerIds.filter(id => selectedTrainerIds.has(id));
                         if (!slotTrainerIds.length) {
                             return;
@@ -1099,7 +1142,7 @@ define(['core/ajax', 'core/str', 'core/notification'],
                 axis.className = 'labdefence-planner-time-axis';
                 for (let minute = GRID_START; minute <= GRID_END; minute += 60) {
                     const label = document.createElement('span');
-                    label.style.top = ((minute - GRID_START) / 60 * HOUR_HEIGHT) + 'px';
+                    label.style.top = ((minute - GRID_START) / 60 * hourHeight) + 'px';
                     label.textContent = formatMinutes(minute);
                     axis.appendChild(label);
                 }
@@ -1121,14 +1164,15 @@ define(['core/ajax', 'core/str', 'core/notification'],
                     lane.appendChild(header);
                     const track = document.createElement('div');
                     track.className = 'labdefence-planner-track';
-                    track.style.height = (((GRID_END - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
+                    track.style.setProperty('--labdefence-planner-hour-height', hourHeight + 'px');
+                    track.style.height = (((GRID_END - GRID_START) / 60) * hourHeight) + 'px';
                     lane.appendChild(track);
                     for (let minute = GRID_START; minute < GRID_END; minute += 60) {
                         const hit = document.createElement('button');
                         hit.type = 'button';
                         hit.className = 'labdefence-planner-hour-hit';
-                        hit.style.top = (((minute - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
-                        hit.style.height = HOUR_HEIGHT + 'px';
+                        hit.style.top = (((minute - GRID_START) / 60) * hourHeight) + 'px';
+                        hit.style.height = hourHeight + 'px';
                         hit.setAttribute('aria-label', (dayLabels[day] || '') + ' ' + formatMinutes(minute));
                         hit.addEventListener('click', () => openRuleEditor(day, minute, -1, hit));
                         track.appendChild(hit);
@@ -1141,8 +1185,8 @@ define(['core/ajax', 'core/str', 'core/notification'],
                         }
                         const block = document.createElement('div');
                         block.className = 'labdefence-planner-block labdefence-planner-block--calendar-busy';
-                        block.style.top = (((start - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
-                        block.style.height = Math.max(10, ((end - start) / 60) * HOUR_HEIGHT) + 'px';
+                        block.style.top = (((start - GRID_START) / 60) * hourHeight) + 'px';
+                        block.style.height = Math.max(10, ((end - start) / 60) * hourHeight) + 'px';
                         const names = Array.from(row.trainerids).map(id => labels[id] || ('#' + id));
                         const timeText = formatMinutes(row.start) + '–' + formatMinutes(row.end);
                         block.title = timeText + (names.length ? ' · ' + names.join(', ') : '') +
@@ -1150,7 +1194,7 @@ define(['core/ajax', 'core/str', 'core/notification'],
                         block.setAttribute('tabindex', '0');
                         block.setAttribute('role', 'note');
                         block.setAttribute('aria-label', block.title);
-                        if (((end - start) / 60) * HOUR_HEIGHT >= 28) {
+                        if (((end - start) / 60) * hourHeight >= 28) {
                             block.textContent = timeText + ' · ' + strings.calendarBusy;
                         } else {
                             block.classList.add('is-compact');
@@ -1166,8 +1210,8 @@ define(['core/ajax', 'core/str', 'core/notification'],
                         const block = document.createElement('button');
                         block.type = 'button';
                         block.className = 'labdefence-planner-block labdefence-planner-block--existing';
-                        block.style.top = (((start - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
-                        const existingHeight = Math.max(10, ((end - start) / 60) * HOUR_HEIGHT);
+                        block.style.top = (((start - GRID_START) / 60) * hourHeight) + 'px';
+                        const existingHeight = Math.max(10, ((end - start) / 60) * hourHeight);
                         block.style.height = existingHeight + 'px';
                         const names = Array.from(row.trainerids).map(id => labels[id] || ('#' + id));
                         const timeText = formatMinutes(row.start) + '–' + formatMinutes(row.end);
@@ -1211,7 +1255,8 @@ define(['core/ajax', 'core/str', 'core/notification'],
                         const selectedTeacherIds = selectedValues(form, 'trainerids[]')
                             .concat(selectedValues(form, 'trainerids'));
                         const overlapsExisting = selectedTeacherIds.length > 0 && existingRows.some(row =>
-                            row.day === day && from < row.end && to > row.start
+                            row.day === day && from < row.end && to > row.start &&
+                            Array.from(row.trainerids).some(id => selectedTeacherIds.includes(id))
                         );
                         const overlapsCalendar = selectedTeacherIds.length > 0 && busyRows.some(row =>
                             row.day === day && from < row.end && to > row.start &&
@@ -1221,8 +1266,8 @@ define(['core/ajax', 'core/str', 'core/notification'],
                             block.classList.add('has-conflict');
                             block.title = overlapsCalendar ? strings.calendarBusyDetail : strings.overlapDetail;
                         }
-                        block.style.top = (((visibleFrom - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
-                        block.style.height = Math.max(36, ((visibleTo - visibleFrom) / 60) * HOUR_HEIGHT) + 'px';
+                        block.style.top = (((visibleFrom - GRID_START) / 60) * hourHeight) + 'px';
+                        block.style.height = Math.max(36, ((visibleTo - visibleFrom) / 60) * hourHeight) + 'px';
                         const blockLabel = document.createElement('span');
                         blockLabel.className = 'labdefence-planner-block-label';
                         blockLabel.textContent = rule.from + '–' + rule.to;
@@ -1254,14 +1299,14 @@ define(['core/ajax', 'core/str', 'core/notification'],
                             let draftTo = to;
                             const trackRect = track.getBoundingClientRect();
                             const snapPointer = clientY => {
-                                const raw = GRID_START + ((clientY - trackRect.top) / HOUR_HEIGHT * 60);
+                                const raw = GRID_START + ((clientY - trackRect.top) / hourHeight * 60);
                                 return Math.round(raw / 5) * 5;
                             };
                             const paint = () => {
                                 const paintFrom = Math.max(GRID_START, draftFrom);
                                 const paintTo = Math.min(GRID_END, draftTo);
-                                block.style.top = (((paintFrom - GRID_START) / 60) * HOUR_HEIGHT) + 'px';
-                                block.style.height = Math.max(36, ((paintTo - paintFrom) / 60) * HOUR_HEIGHT) + 'px';
+                                block.style.top = (((paintFrom - GRID_START) / 60) * hourHeight) + 'px';
+                                block.style.height = Math.max(36, ((paintTo - paintFrom) / 60) * hourHeight) + 'px';
                                 blockLabel.textContent = formatMinutes(draftFrom) + '–' + formatMinutes(draftTo);
                             };
                             const move = moveEvent => {
@@ -1342,7 +1387,10 @@ define(['core/ajax', 'core/str', 'core/notification'],
                     return;
                 }
                 try {
-                    const trainerids = selectedValues(form, 'trainerids[]').concat(selectedValues(form, 'trainerids'));
+                    const selectedTrainerids = selectedValues(form, 'trainerids[]').concat(selectedValues(form, 'trainerids'));
+                    const allTrainerids = Object.keys(trainerLabels(form)).map(id => parseInt(id, 10))
+                        .filter(id => Number.isFinite(id) && id > 0);
+                    const trainerids = displayScope === 'all' ? allTrainerids : selectedTrainerids;
                     const calls = [{
                         methodname: 'mod_labdefence_get_schedule_range',
                         args: {cmid: cmid, from: fromTs, to: toTs, trainerid: 0}
@@ -1385,6 +1433,34 @@ define(['core/ajax', 'core/str', 'core/notification'],
                 renderGrid();
                 refreshExisting();
             };
+
+            const updateViewToolbar = () => {
+                viewToolbar.querySelectorAll('[data-display-scope]').forEach(button => {
+                    button.classList.toggle('is-active', button.dataset.displayScope === displayScope);
+                });
+                viewToolbar.querySelectorAll('[data-density]').forEach(button => {
+                    button.classList.toggle('is-active', button.dataset.density === density);
+                });
+            };
+            viewToolbar.querySelectorAll('[data-display-scope]').forEach(button => {
+                button.addEventListener('click', () => {
+                    if (button.dataset.displayScope === displayScope) {
+                        return;
+                    }
+                    displayScope = button.dataset.displayScope === 'all' ? 'all' : 'selected';
+                    updateViewToolbar();
+                    refreshExisting();
+                });
+            });
+            viewToolbar.querySelectorAll('[data-density]').forEach(button => {
+                button.addEventListener('click', () => {
+                    density = button.dataset.density === 'detailed' ? 'detailed' : 'compact';
+                    hourHeight = density === 'detailed' ? DETAILED_HOUR_HEIGHT : COMPACT_HOUR_HEIGHT;
+                    updateViewToolbar();
+                    renderGrid();
+                });
+            });
+            updateViewToolbar();
 
             modeButtons().forEach(button => button.addEventListener('click', () => {
                 const next = button.dataset.mode;
@@ -1583,7 +1659,13 @@ define(['core/ajax', 'core/str', 'core/notification'],
                     {key: 'planneroverlap', component: 'labdefence'},
                     {key: 'planneroverlapdetail', component: 'labdefence'},
                     {key: 'plannercalendarbusy', component: 'labdefence'},
-                    {key: 'plannercalendarbusydetail', component: 'labdefence'}
+                    {key: 'plannercalendarbusydetail', component: 'labdefence'},
+                    {key: 'plannerdisplayscope', component: 'labdefence'},
+                    {key: 'plannerdisplayall', component: 'labdefence'},
+                    {key: 'plannerdisplayselected', component: 'labdefence'},
+                    {key: 'plannerdensity', component: 'labdefence'},
+                    {key: 'plannercompact', component: 'labdefence'},
+                    {key: 'plannerdetailed', component: 'labdefence'}
                 ]);
                 const strings = {
                     whenTitle: values[0], whenHint: values[1], single: values[2], weekly: values[3],
@@ -1603,7 +1685,9 @@ define(['core/ajax', 'core/str', 'core/notification'],
                     trainersTitle: values[52], slotCountInput: values[53], existingDetails: values[54],
                     existingTeachers: values[55], existingCount: values[56], existingLocation: values[57],
                     existingDates: values[58], overlap: values[59], overlapDetail: values[60],
-                    calendarBusy: values[61], calendarBusyDetail: values[62]
+                    calendarBusy: values[61], calendarBusyDetail: values[62],
+                    displayScope: values[63], displayAll: values[64], displaySelected: values[65],
+                    density: values[66], compact: values[67], detailed: values[68]
                 };
                 const planner = await createPlanner(cmid, timezone, root, form, target, strings);
                 if (!planner) {
