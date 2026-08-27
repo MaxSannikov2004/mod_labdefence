@@ -186,14 +186,13 @@ define(['jquery', 'core/modal_cancel', 'core/modal_save_cancel', 'core/modal_eve
     };
 
     const selectionNeedsLab = (cfg, selection) => {
-        return !!(cfg && cfg.labdefencemode && selection &&
-            (selection.action === 'register' || selection.action === 'queue'));
+        return !!(cfg && selection && selection.action === 'register');
     };
 
     const updateLabUi = (modal, cfg, selection, strings) => {
         const root = modal.getRoot();
         const $c = root.find('.labdefence-grid-modal-lab');
-        if (!$c.length || !cfg || !cfg.labdefencemode || !selection) {
+        if (!$c.length || !cfg || !selection) {
             $c.hide().html('');
             return;
         }
@@ -236,7 +235,7 @@ define(['jquery', 'core/modal_cancel', 'core/modal_save_cancel', 'core/modal_eve
             return false;
         }
         // Only require mentor selection when registering.
-        return (selection.action === 'register' || selection.action === 'reregister' || selection.action === 'queue');
+        return (selection.action === 'register' || selection.action === 'reregister');
     };
 
     const getSelectedSlot = (slots, root) => {
