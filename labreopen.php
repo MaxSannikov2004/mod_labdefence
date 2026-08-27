@@ -20,9 +20,6 @@ $context = context_module::instance($cmid);
 require_login($course, true, $cm);
 require_capability('mod/labdefence:evalslots', $context);
 
-if (!labdefence_labdefence_enabled($labdefence)) {
-    throw new moodle_exception('labdefencemodedisabled', 'labdefence');
-}
 \mod_labdefence\local\labitem_manager::validate_for_labdefence((int)$labdefence->id, $labitemid, false);
 if (($userid > 0) === ($groupid > 0)) {
     throw new invalid_parameter_exception('Exactly one user or group subject is required');

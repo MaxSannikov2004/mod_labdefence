@@ -250,7 +250,7 @@ class schedule_preview_service {
         if (!in_array($parallelmode, [self::PARALLEL_PER_TRAINER, self::PARALLEL_POOLED], true)) {
             throw new \moodle_exception('scheduleparallelmodeinvalid', 'labdefence');
         }
-        if (!empty($labdefence->labdefencemode) && $parallelmode !== self::PARALLEL_PER_TRAINER) {
+        if ($parallelmode !== self::PARALLEL_PER_TRAINER) {
             throw new \moodle_exception('scheduleparallelmodeinvalid', 'labdefence');
         }
 
@@ -308,8 +308,7 @@ class schedule_preview_service {
 
         $resourceid = !empty($input['meetingresourceid']) ? (int)$input['meetingresourceid'] : 0;
         $resource = $resourceid ? meeting_resource_service::get_for_labdefence($resourceid, $labdefence, $userid) : null;
-        if (!empty($labdefence->labdefencemode) && !$resource
-                && trim((string)($input['locationlink'] ?? '')) !== '') {
+        if (!$resource && trim((string)($input['locationlink'] ?? '')) !== '') {
             throw new \moodle_exception('schedulelabdirecturlforbidden', 'labdefence');
         }
         if ($parallelmode === self::PARALLEL_POOLED && !$resource && count($trainerids) > 1) {

@@ -54,10 +54,6 @@ define('LABDEFENCE_USERSLOTS_MIN_NOT_REACHED', 0);
 define('LABDEFENCE_USERSLOTS_MIN_REACHED', 1);
 define('LABDEFENCE_USERSLOTS_MAX_REACHED', 2);
 
-define('LABDEFENCE_GRADEAGGREGATIONMETHOD_AVERAGE', 1);
-define('LABDEFENCE_GRADEAGGREGATIONMETHOD_SUM', 2);
-define('LABDEFENCE_GRADEAGGREGATIONMETHOD_BEST', 3);
-define('LABDEFENCE_GRADEAGGREGATIONMETHOD_WORST', 4);
 
 require_once(dirname(__FILE__) . '/slotlib.php');
 
@@ -99,13 +95,6 @@ function labdefence_add_instance($labdefence) {
     global $DB;
 
     $labdefence->timemodified = time();
-    // Standalone product invariants. These compatibility columns are not user-configurable.
-    $labdefence->labdefencemode = 1;
-    $labdefence->labdefencemaxactive = 1;
-    $labdefence->queue = 0;
-    $labdefence->userslotsmin = 0;
-    $labdefence->userslotsmax = 0;
-    $labdefence->gradeaggregationmethod = 0;
     if (!isset($labdefence->labdefenceteacherpolicy)) {
         $labdefence->labdefenceteacherpolicy = LABDEFENCE_LAB_TEACHERS_ALL;
     }
@@ -129,34 +118,6 @@ function labdefence_add_instance($labdefence) {
     return $labdefence->id;
 }
 
-/**
- * Whether legacy aggregate itemnumber 0 has any persisted Gradebook rows.
- *
- * Enabling Lab Defence changes item 0 to GRADE_TYPE_NONE. Even when booking
- * history was already removed, existing Gradebook rows must therefore block
- * an implicit mode migration and require an explicit migration decision.
- */
-function labdefence_legacy_grade_item_has_rows(int $courseid, int $labdefenceid): bool {
-    global $DB;
-    return $DB->record_exists_sql(
-        "SELECT 1
-           FROM {grade_items} gi
-           JOIN {grade_grades} gg ON gg.itemid = gi.id
-          WHERE gi.courseid = :courseid
-            AND gi.itemtype = :itemtype
-            AND gi.itemmodule = :itemmodule
-            AND gi.iteminstance = :iteminstance
-            AND gi.itemnumber = :itemnumber
-            AND (gg.rawgrade IS NOT NULL OR gg.finalgrade IS NOT NULL OR gg.feedback IS NOT NULL)",
-        [
-            'courseid' => $courseid,
-            'itemtype' => 'mod',
-            'itemmodule' => 'labdefence',
-            'iteminstance' => $labdefenceid,
-            'itemnumber' => 0,
-        ]
-    );
-}
 
 /**
  * Given an object containing all the necessary data,
@@ -171,13 +132,6 @@ function labdefence_update_instance($labdefence) {
 
     $labdefence->id = $labdefence->instance;
     $labdefence->timemodified = time();
-    // Programmatic updates are subject to the same standalone invariants as the form.
-    $labdefence->labdefencemode = 1;
-    $labdefence->labdefencemaxactive = 1;
-    $labdefence->queue = 0;
-    $labdefence->userslotsmin = 0;
-    $labdefence->userslotsmax = 0;
-    $labdefence->gradeaggregationmethod = 0;
     if (!isset($labdefence->labdefenceteacherpolicy)) {
         $labdefence->labdefenceteacherpolicy = LABDEFENCE_LAB_TEACHERS_ALL;
     }
@@ -305,7 +259,6 @@ function labdefence_delete_instance($id) {
         $slots = $DB->get_records('labdefence_slots', array('labdefenceid' => $id));
     foreach ($slots as $slot) {
         $DB->delete_records('labdefence_slot_trainer', array('slotid' => $slot->id));
-        $DB->delete_records('labdefence_slot_queues', array('slotid' => $slot->id));
         $apps = $DB->get_records('labdefence_slot_appointments', array('slotid' => $slot->id));
         foreach ($apps as $app) {
             if (LABDEFENCE_DELETE_EVENTS) {
@@ -436,7 +389,6 @@ function labdefence_reset_userdata($data) {
                 }
             }
             $DB->delete_records_select('labdefence_slot_appointments', 'slotid ' . $slotssql, $slotsparams);
-            $DB->delete_records_select('labdefence_slot_queues', 'slotid ' . $slotssql, $slotsparams);
             $DB->delete_records_select('labdefence_slot_trainer', 'slotid ' . $slotssql, $slotsparams);
 
             foreach ($slots as $slot) {
@@ -466,12 +418,12 @@ function labdefence_reset_userdata($data) {
     }
 
     if (isset($data->delete_labdefence_grades)) {
-        // In Lab Defence Mode appointment.grade is authoritative and Gradebook is only a projection.
+        // Appointment.grade is authoritative and Gradebook is only a projection.
         // Clearing Gradebook alone would be transient: the next regrade would recreate the old values
         // and has_graded_lab() would still keep those labs closed. Clear only the lab grading payload
-        // locally while preserving appointment/attendance history and legacy Lab Defence semantics.
+        // locally while preserving appointment/attendance history.
         $lablabdefenceids = $DB->get_fieldset_select('labdefence', 'id',
-            'course = :courseid AND labdefencemode = 1', ['courseid' => $data->courseid]);
+            'course = :courseid', ['courseid' => $data->courseid]);
         if ($lablabdefenceids) {
             [$orgsql, $orgparams] = $DB->get_in_or_equal($lablabdefenceids, SQL_PARAMS_NAMED, 'resetgradeorg');
             $labslotids = $DB->get_fieldset_select('labdefence_slots', 'id', 'labdefenceid ' . $orgsql, $orgparams);
@@ -513,15 +465,10 @@ function labdefence_reset_gradebook($courseid) {
     $ok = true;
     if ($assignments = $DB->get_records_sql($sql, $params)) {
         foreach ($assignments as $assignment) {
-            if (!empty($assignment->labdefencemode)) {
-                $ok = \mod_labdefence\local\labgrade_manager::reset_all($assignment) && $ok;
-                // Keep the reserved legacy item 0 empty as well.
-                $status = labdefence_grade_item_update($assignment, 'reset');
-                $ok = ($status == GRADE_UPDATE_OK) && $ok;
-            } else {
-                $status = labdefence_grade_item_update($assignment, 'reset');
-                $ok = ($status == GRADE_UPDATE_OK) && $ok;
-            }
+            $ok = \mod_labdefence\local\labgrade_manager::reset_all($assignment) && $ok;
+            // Keep reserved itemnumber 0 empty as well.
+            $status = labdefence_grade_item_update($assignment, 'reset');
+            $ok = ($status == GRADE_UPDATE_OK) && $ok;
         }
     }
 
@@ -560,89 +507,19 @@ function labdefence_update_grades($labdefence, $userid = 0) {
     global $CFG;
     include_once($CFG->libdir . '/gradelib.php');
 
-    if (!empty($labdefence->labdefencemode)) {
-        if (!$userid) {
-            return \mod_labdefence\local\labgrade_manager::regrade_all($labdefence)
-                ? GRADE_UPDATE_OK : GRADE_UPDATE_FAILED;
-        }
-        foreach (\mod_labdefence\local\labitem_manager::get_all((int)$labdefence->id, false) as $labitem) {
-            $status = \mod_labdefence\local\labgrade_manager::regrade_user_lab(
-                $labdefence, $labitem, (int)$userid
-            );
-            if ($status !== GRADE_UPDATE_OK) {
-                return $status;
-            }
-        }
-        return GRADE_UPDATE_OK;
+    if (!$userid) {
+        return \mod_labdefence\local\labgrade_manager::regrade_all($labdefence)
+            ? GRADE_UPDATE_OK : GRADE_UPDATE_FAILED;
     }
-
-    if ($labdefence->grade == 0) {
-        return labdefence_grade_item_update($labdefence);
-    } else {
-        if ($grades = labdefence_get_user_grade($labdefence, $userid)) {
-            $grade = reset($grades);
-            if ($labdefence->grade > 0) { // Numerical.
-                switch ($labdefence->gradeaggregationmethod) {
-                    case LABDEFENCE_GRADEAGGREGATIONMETHOD_AVERAGE:
-                        $sum = 0;
-                        $i = 0;
-                        foreach ($grades as $value) {
-                            if ($value->rawgrade) {
-                                $i++;
-                                $sum += $value->rawgrade;
-                            }
-                        }
-                        $grade->rawgrade = $i ? $sum / $i : 0;
-                        break;
-                    case LABDEFENCE_GRADEAGGREGATIONMETHOD_SUM:
-                        $sum = 0;
-                        foreach ($grades as $value) {
-                            if ($value->rawgrade) {
-                                $sum += $value->rawgrade;
-                            }
-                        }
-                        $grade->rawgrade = $sum;
-                        break;
-                    case LABDEFENCE_GRADEAGGREGATIONMETHOD_BEST:
-                        $max = 0;
-                        foreach ($grades as $value) {
-                            if (is_numeric($value->rawgrade)) {
-                                if ((float) $value->rawgrade > (float) $max) {
-                                    $max = $value->rawgrade;
-                                }
-                            }
-                        }
-                        $grade->rawgrade = $max;
-                        break;
-                    case LABDEFENCE_GRADEAGGREGATIONMETHOD_WORST:
-                        $min = INF;
-                        foreach ($grades as $value) {
-                            if (is_numeric($value->rawgrade)) {
-                                if ((float) $value->rawgrade < (float) $min) {
-                                    $min = $value->rawgrade;
-                                }
-                            }
-                        }
-                        $grade->rawgrade = $min;
-                        break;
-                    default:
-                        // If no grade method is selected take average method.
-                        $sum = 0;
-                        $i = 0;
-                        foreach ($grades as $value) {
-                            if ($value->rawgrade) {
-                                $i++;
-                                $sum += $value->rawgrade;
-                            }
-                        }
-                        $grade->rawgrade = $i ? $sum / $i : 0;
-                }
-            }
-            return labdefence_grade_item_update($labdefence, $grade);
-        } else {
-            return labdefence_grade_item_update($labdefence);
+    foreach (\mod_labdefence\local\labitem_manager::get_all((int)$labdefence->id, false) as $labitem) {
+        $status = \mod_labdefence\local\labgrade_manager::regrade_user_lab(
+            $labdefence, $labitem, (int)$userid
+        );
+        if ($status !== GRADE_UPDATE_OK) {
+            return $status;
         }
     }
+    return GRADE_UPDATE_OK;
 }
 
 /**
@@ -665,20 +542,8 @@ function labdefence_grade_item_update($labdefence, $grades = null) {
         $params = array('itemname' => $labdefence->name);
     }
 
-    if (!empty($labdefence->labdefencemode)) {
-        // itemnumber 0 remains reserved for legacy aggregate grading. New lab
-        // grades live exclusively in their stable itemnumbers 1..N.
-        $params['gradetype'] = GRADE_TYPE_NONE;
-    } else if (isset($labdefence->grade) && $labdefence->grade > 0) {
-        $params['gradetype'] = GRADE_TYPE_VALUE;
-        $params['grademax'] = $labdefence->grade;
-        $params['grademin'] = 0;
-    } else if (isset($labdefence->grade) && $labdefence->grade < 0) {
-        $params['gradetype'] = GRADE_TYPE_SCALE;
-        $params['scaleid']   = -$labdefence->grade;
-    } else {
-        $params['gradetype'] = GRADE_TYPE_NONE;
-    }
+    // itemnumber 0 is permanently reserved; per-laboratory items live at 1..N.
+    $params['gradetype'] = GRADE_TYPE_NONE;
 
     $deleting = ($grades === 'delete');
     if ($grades === 'reset') {
@@ -691,7 +556,7 @@ function labdefence_grade_item_update($labdefence, $grades = null) {
 
     $status = grade_update('mod/labdefence', $labdefence->courseid, 'mod', 'labdefence', $labdefence->id, 0,
         $grades, $params);
-    if ($status === GRADE_UPDATE_OK && !empty($labdefence->labdefencemode) && !$deleting) {
+    if ($status === GRADE_UPDATE_OK && !$deleting) {
         \mod_labdefence\local\labitem_manager::sync_grade_items($labdefence);
     }
     return $status;
@@ -727,35 +592,8 @@ function labdefence_display_grade($labdefence, $grade, $userid) {
 
 function labdefence_update_all_grades($labdefenceid) {
     global $DB;
-
-    list($cm, , $labdefence, $context) = labdefence_get_course_module_data(null, $labdefenceid);
-
-    if (!empty($labdefence->labdefencemode)) {
-        return \mod_labdefence\local\labgrade_manager::regrade_all($labdefence) ? 1 : 0;
-    }
-
-    $studentids = array();
-
-    if ($labdefence->isgrouplabdefence != LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
-        $students = get_enrolled_users($context, 'mod/labdefence:register');
-        foreach ($students as $student) {
-            $studentids[] = $student->id;
-        }
-    } else if ($cm->groupingid != 0) {
-        $query = "SELECT u.id FROM {user} u
-        INNER JOIN {groups_members} gm ON u.id = gm.userid
-        INNER JOIN {groups} g ON gm.groupid = g.id
-        INNER JOIN {groupings_groups} gg ON g.id = gg.groupid
-        WHERE gg.groupingid = :grouping";
-        $par = array('grouping' => $cm->groupingid);
-        $studentids = $DB->get_fieldset_sql($query, $par);
-    }
-
-    foreach ($studentids as $studentid) {
-        labdefence_update_grades($labdefence, $studentid);
-    }
-
-    return count($studentids);
+    $labdefence = $DB->get_record('labdefence', ['id' => (int)$labdefenceid], '*', MUST_EXIST);
+    return \mod_labdefence\local\labgrade_manager::regrade_all($labdefence) ? 1 : 0;
 }
 
 // Tscpr: we can strip the trailing _labdefence in this function name...
@@ -806,39 +644,30 @@ function labdefence_get_eventaction_instance_trainer($labdefence) {
 }
 
 function labdefence_get_eventaction_instance_student($labdefence) {
-
     $a = new stdClass();
     if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
         $group = labdefence_fetch_group($labdefence);
+        if (!$group) {
+            return get_string('mymoodle_no_reg_slot_group', 'labdefence');
+        }
         $a->booked = labdefence_count_bookedslots($labdefence->id, null, $group->id);
         $a->groupname = $group->name;
-        $a->slotsmin = $labdefence->userslotsmin;
-        if (labdefence_multiplebookings_status($a->booked, $labdefence) != LABDEFENCE_USERSLOTS_MIN_NOT_REACHED) {
-            $str = get_string('mymoodle_reg_slot_group', 'labdefence', $a);
-        } else {
-            $str = get_string('mymoodle_no_reg_slot_group', 'labdefence');
-        }
+        $str = $a->booked > 0
+            ? get_string('mymoodle_reg_slot_group', 'labdefence', $a)
+            : get_string('mymoodle_no_reg_slot_group', 'labdefence');
     } else {
         $a->booked = labdefence_count_bookedslots($labdefence->id);
-        $a->slotsmin = $labdefence->userslotsmin;
-        if (labdefence_multiplebookings_status($a->booked, $labdefence) != LABDEFENCE_USERSLOTS_MIN_NOT_REACHED) {
-            $str = get_string('mymoodle_reg_slot', 'labdefence', $a);
-        } else {
-            $str = get_string('mymoodle_no_reg_slot', 'labdefence');
-        }
+        $str = $a->booked > 0
+            ? get_string('mymoodle_reg_slot', 'labdefence', $a)
+            : get_string('mymoodle_no_reg_slot', 'labdefence');
         if (isset($labdefence->duedate)) {
-            $a = new stdClass();
-            $a->date = userdate($labdefence->duedate, get_string('fulldatetemplate', 'labdefence'));
-            $a->time = userdate($labdefence->duedate, get_string('timetemplate', 'labdefence'));
-            if ($labdefence->duedate > time()) {
-                $orgexpires = get_string('mymoodle_labdefence_expires', 'labdefence', $a);
-            } else {
-                $orgexpires = get_string('mymoodle_labdefence_expired', 'labdefence', $a);
-            }
-            $str .= " " . $orgexpires;
+            $deadline = new stdClass();
+            $deadline->date = userdate($labdefence->duedate, get_string('fulldatetemplate', 'labdefence'));
+            $deadline->time = userdate($labdefence->duedate, get_string('timetemplate', 'labdefence'));
+            $str .= ' ' . get_string($labdefence->duedate > time()
+                ? 'mymoodle_labdefence_expires' : 'mymoodle_labdefence_expired', 'labdefence', $deadline);
         }
     }
-
     return $str;
 }
 
@@ -1054,13 +883,6 @@ function labdefence_get_coursemodule_info($coursemodule) {
     return $result;
 }
 
-function labdefence_remove_waitingqueueentries($labdefence) {
-    global $DB;
-
-    $query = "slotid in (select id from {labdefence_slots} where labdefenceid = ".$labdefence->id.")";
-    $ok = $DB->delete_records_select('labdefence_slot_queues', $query);
-    return $ok;
-}
 
 
 /**

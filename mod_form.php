@@ -108,20 +108,7 @@ class mod_labdefence_mod_form extends moodleform_mod {
         // Header labdefence settings.
         $mform->addElement('header', 'labdefencecommon', get_string('labdefencecommon', 'labdefence'));
 
-        // Lab Defence is a standalone activity. Legacy Organizer compatibility fields
-        // remain internal only and are always normalised to their Lab Defence values.
-        $mform->addElement('hidden', 'labdefencemode', 1);
-        $mform->setType('labdefencemode', PARAM_INT);
-        $mform->addElement('hidden', 'labdefencemaxactive', 1);
-        $mform->setType('labdefencemaxactive', PARAM_INT);
-        $mform->addElement('hidden', 'userslotsmin', 0);
-        $mform->setType('userslotsmin', PARAM_INT);
-        $mform->addElement('hidden', 'userslotsmax', 0);
-        $mform->setType('userslotsmax', PARAM_INT);
-        $mform->addElement('hidden', 'queue', 0);
-        $mform->setType('queue', PARAM_INT);
-        $mform->addElement('hidden', 'gradeaggregationmethod', 0);
-        $mform->setType('gradeaggregationmethod', PARAM_INT);
+        // Lab Defence is standalone; Organizer compatibility fields were removed in R23.9.
 
         $mform->addElement('select', 'labdefenceteacherpolicy',
             get_string('labdefenceteacherpolicy', 'labdefence'), [

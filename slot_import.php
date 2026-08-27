@@ -77,8 +77,7 @@ if ($data = $mform->get_data()) {
     }
 
     if (empty($data->previewonly) && !$parsed['errors']) {
-        $schedulelock = !empty($labdefence->labdefencemode)
-            ? labdefence_acquire_schedule_mutation_lock((int)$labdefence->id) : null;
+        $schedulelock = labdefence_acquire_schedule_mutation_lock((int)$labdefence->id);
         try {
             $result = labdefence_slot_import_create_slots(
                 $cm, $labdefence, $parsed['rows'], !empty($data->skipexisting));

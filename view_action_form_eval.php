@@ -85,48 +85,27 @@ class labdefence_evaluate_slots_form extends moodleform {
             // Insert formgroup.
             $mform->addElement($mform->createElement('group', '', '', $appgroup, '', false));
 
-            // Get apps (participants or groups). Lab Defence Mode resolves
-            // grade bounds from the persisted appointment -> lab item relation.
-            if (labdefence_labdefence_enabled($labdefence)) {
-                $lanewhere = '';
-                $param = array('slotid' => $slot->id, 'labdefenceid' => (int)$labdefence->id);
-                if (!$canviewalllanes) {
-                    $lanewhere = ' AND (a.teacherapplicantid = :currenttrainer'
-                        . ' OR (a.teacherapplicantid IS NULL AND EXISTS ('
-                        . 'SELECT 1 FROM {labdefence_slot_trainer} lane'
-                        . ' WHERE lane.slotid = a.slotid AND lane.trainerid = :currenttrainer2)))';
-                    $param['currenttrainer'] = (int)$USER->id;
-                    $param['currenttrainer2'] = (int)$USER->id;
-                }
-                $query = "SELECT a.id, a.slotid, a.userid, a.groupid, a.allownewappointments,
-                                 a.grade, a.attended, a.feedback, a.labitemid, a.teacherapplicantid,
-                                 li.name AS labname, li.shortname AS labshortname,
-                                 li.grademax AS labgrademax, li.itemnumber,
-                                 u.lastname, u.firstname
-                            FROM {labdefence_slot_appointments} a
-                            JOIN {labdefence_labitems} li ON li.id = a.labitemid
-                            JOIN {user} u ON a.userid = u.id
-                           WHERE a.slotid = :slotid AND li.labdefenceid = :labdefenceid{$lanewhere}
-                        ORDER BY u.lastname ASC, u.firstname ASC";
-            } else if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
-                $query = "SELECT DISTINCT a.id, a.slotid,
-                        a.userid, a.groupid, a.allownewappointments, a.grade, a.attended, a.feedback,
-                        u.lastname, u.firstname
-                        FROM {labdefence_slot_appointments} a
-                        INNER JOIN {user} u ON a.userid = u.id
-                        WHERE a.slotid = :slotid
-                        ORDER BY u.lastname ASC, u.firstname ASC";
-                $param = array('slotid' => $slot->id);
-            } else {
-                $query = "SELECT DISTINCT a.id, a.slotid,
-                        a.userid, a.allownewappointments, a.grade, a.attended, a.feedback,
-                        u.lastname, u.firstname
-                        FROM {labdefence_slot_appointments} a
-                        INNER JOIN {user} u ON a.userid = u.id
-                        WHERE a.slotid = :slotid
-                        ORDER BY u.lastname ASC, u.firstname ASC";
-                $param = array('slotid' => $slot->id);
+            // Resolve grade bounds from the persisted appointment -> laboratory relation.
+            $lanewhere = '';
+            $param = array('slotid' => $slot->id, 'labdefenceid' => (int)$labdefence->id);
+            if (!$canviewalllanes) {
+                $lanewhere = ' AND (a.teacherapplicantid = :currenttrainer'
+                    . ' OR (a.teacherapplicantid IS NULL AND EXISTS ('
+                    . 'SELECT 1 FROM {labdefence_slot_trainer} lane'
+                    . ' WHERE lane.slotid = a.slotid AND lane.trainerid = :currenttrainer2)))';
+                $param['currenttrainer'] = (int)$USER->id;
+                $param['currenttrainer2'] = (int)$USER->id;
             }
+            $query = "SELECT a.id, a.slotid, a.userid, a.groupid, a.allownewappointments,
+                             a.grade, a.attended, a.feedback, a.labitemid, a.teacherapplicantid,
+                             li.name AS labname, li.shortname AS labshortname,
+                             li.grademax AS labgrademax, li.itemnumber,
+                             u.lastname, u.firstname
+                        FROM {labdefence_slot_appointments} a
+                        JOIN {labdefence_labitems} li ON li.id = a.labitemid
+                        JOIN {user} u ON a.userid = u.id
+                       WHERE a.slotid = :slotid AND li.labdefenceid = :labdefenceid{$lanewhere}
+                    ORDER BY u.lastname ASC, u.firstname ASC";
             $apps = $DB->get_records_sql($query, $param);
 
             // If groupmode write groupname.
@@ -149,43 +128,36 @@ class labdefence_evaluate_slots_form extends moodleform {
             foreach ($apps as $app) {
                 $name = "apps[{$app->id}]";
                 $namelink = html_writer::div($this->_labdefence_get_name_link($app->userid), 'd-block');
-                if (labdefence_labdefence_enabled($labdefence)) {
-                    $lablabel = format_string($app->labname) . ' — ' .
-                        get_string('labmaxlabel', 'labdefence', format_float((float)$app->labgrademax, 5));
-                    $namelink .= html_writer::div($lablabel, 'font-weight-bold text-muted labdefence-lab-eval-label');
-                    if ($app->grade !== null) {
-                        $reopenurl = new moodle_url('/mod/labdefence/labreopen.php', [
-                            'id' => (int)$data['id'],
-                            'mode' => (int)$data['mode'],
-                            'slot' => (int)$slotid,
-                            'labitemid' => (int)$app->labitemid,
-                            'userid' => empty($app->groupid) ? (int)$app->userid : 0,
-                            'groupid' => !empty($app->groupid) ? (int)$app->groupid : 0,
-                        ]);
-                        $namelink .= html_writer::div(html_writer::link($reopenurl,
-                            get_string('labreopen', 'labdefence'), ['class' => 'small']), 'labdefence-lab-reopen');
-                    }
+                $lablabel = format_string($app->labname) . ' — ' .
+                    get_string('labmaxlabel', 'labdefence', format_float((float)$app->labgrademax, 5));
+                $namelink .= html_writer::div($lablabel, 'font-weight-bold text-muted labdefence-lab-eval-label');
+                if ($app->grade !== null) {
+                    $reopenurl = new moodle_url('/mod/labdefence/labreopen.php', [
+                        'id' => (int)$data['id'],
+                        'mode' => (int)$data['mode'],
+                        'slot' => (int)$slotid,
+                        'labitemid' => (int)$app->labitemid,
+                        'userid' => empty($app->groupid) ? (int)$app->userid : 0,
+                        'groupid' => !empty($app->groupid) ? (int)$app->groupid : 0,
+                    ]);
+                    $namelink .= html_writer::div(html_writer::link($reopenurl,
+                        get_string('labreopen', 'labdefence'), ['class' => 'small']), 'labdefence-lab-reopen');
                 }
                 $mform->addElement($mform->createElement('static', '', '', $namelink));
 
                 $appgroup = array();
                 $appgroup[] = $mform->createElement('advcheckbox', 'attended',
                     get_string('eval_attended', 'labdefence'), '', null, array(0, 1));
-                $maxgrade = labdefence_labdefence_enabled($labdefence) ? (float)$app->labgrademax : $labdefence->grade;
+                $maxgrade = (float)$app->labgrademax;
                 if ($maxgrade != 0) {
-                    if (labdefence_labdefence_enabled($labdefence)) {
-                        $appgroup[] = $mform->createElement('text', 'grade', '', array(
-                            'type' => 'number',
-                            'min' => '0',
-                            'max' => (string)$maxgrade,
-                            'step' => 'any',
-                            'inputmode' => 'decimal',
-                            'class' => 'labdefence-lab-grade-input',
-                        ));
-                    } else {
-                        $grademenu = labdefence_make_grades_menu_labdefence($maxgrade);
-                        $appgroup[] = $mform->createElement('select', 'grade', '', $grademenu);
-                    }
+                    $appgroup[] = $mform->createElement('text', 'grade', '', array(
+                        'type' => 'number',
+                        'min' => '0',
+                        'max' => (string)$maxgrade,
+                        'step' => 'any',
+                        'inputmode' => 'decimal',
+                        'class' => 'labdefence-lab-grade-input',
+                    ));
                 }
                 $appgroup[] = $mform->createElement('static', '', '', '&nbsp;' .
                     get_string('eval_feedback', 'labdefence') . ':&nbsp;');
@@ -198,8 +170,7 @@ class labdefence_evaluate_slots_form extends moodleform {
                 $mform->setType("{$name}[attended]", PARAM_INT);
                 $mform->setDefault("{$name}[attended]", $app->attended);
                 if ($maxgrade != 0) {
-                    $mform->setType("{$name}[grade]",
-                        labdefence_labdefence_enabled($labdefence) ? PARAM_FLOAT : PARAM_INT);
+                    $mform->setType("{$name}[grade]", PARAM_FLOAT);
                     if ($app->grade !== null) {
                         $mform->setDefault("{$name}[grade]", $app->grade);
                     }
@@ -209,16 +180,12 @@ class labdefence_evaluate_slots_form extends moodleform {
                 $mform->addElement($mform->createElement('group', $name, '', $appgroup, ' ', true));
             }
         }
-        if (labdefence_labdefence_enabled($labdefence)) {
-            $buttons = array();
-            $buttons[] = $mform->createElement('submit', 'submitbutton', get_string('evaluate', 'labdefence'));
-            $buttons[] = $mform->createElement('submit', 'saveandnext', get_string('labsaveandnext', 'labdefence'));
-            $buttons[] = $mform->createElement('cancel');
-            $mform->addGroup($buttons, 'buttonar', '', array(' '), false);
-            $mform->closeHeaderBefore('buttonar');
-        } else {
-            $this->add_action_buttons(true, get_string('evaluate', 'labdefence'));
-        }
+        $buttons = array();
+        $buttons[] = $mform->createElement('submit', 'submitbutton', get_string('evaluate', 'labdefence'));
+        $buttons[] = $mform->createElement('submit', 'saveandnext', get_string('labsaveandnext', 'labdefence'));
+        $buttons[] = $mform->createElement('cancel');
+        $mform->addGroup($buttons, 'buttonar', '', array(' '), false);
+        $mform->closeHeaderBefore('buttonar');
     }
     /**
      * @param int $id

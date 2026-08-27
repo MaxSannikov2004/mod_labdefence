@@ -127,8 +127,7 @@ class labvariant_manager {
             if (in_array((int)$variant->assignmentcmid, $selected, true)) {
                 continue;
             }
-            $used = $DB->record_exists('labdefence_slot_appointments', ['labvariantid' => (int)$variant->id])
-                || $DB->record_exists('labdefence_slot_queues', ['labvariantid' => (int)$variant->id]);
+            $used = $DB->record_exists('labdefence_slot_appointments', ['labvariantid' => (int)$variant->id]);
             if ($used) {
                 if (!empty($variant->enabled)) {
                     $DB->set_field('labdefence_labvariants', 'enabled', 0, ['id' => (int)$variant->id]);

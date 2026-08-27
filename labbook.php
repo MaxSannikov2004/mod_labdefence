@@ -14,21 +14,13 @@ $mode = optional_param('mode', LABDEFENCE_TAB_STUDENT_VIEW, PARAM_INT);
 $layout = optional_param('layout', 'list', PARAM_ALPHA);
 $weekstart = optional_param('weekstart', 0, PARAM_INT);
 
-if (!in_array($action, ['register', 'queue'], true)) {
+if ($action !== 'register') {
     throw new invalid_parameter_exception('Unsupported Lab Defence booking action');
 }
 
 list($cm, $course, $labdefence, $context) = labdefence_get_course_module_data($id);
 require_login($course, false, $cm);
 require_capability('mod/labdefence:register', $context);
-if (!labdefence_labdefence_enabled($labdefence)) {
-    redirect(new moodle_url('/mod/labdefence/view.php', ['id' => $cm->id, 'mode' => $mode, 'layout' => $layout]));
-}
-if ($action === 'queue') {
-    redirect(new moodle_url('/mod/labdefence/view.php', [
-        'id' => $cm->id, 'mode' => $mode, 'layout' => $layout, 'weekstart' => $weekstart,
-    ]), get_string('labqueuedisabled', 'labdefence'), null, \core\output\notification::NOTIFY_ERROR);
-}
 $slot = labdefence_get_owned_slot_or_fail($slotid, (int)$labdefence->id);
 if (!labdefence_participants_action_allowed($action, $slotid, $labdefence, $context)) {
     throw new required_capability_exception($context, 'mod/labdefence:register', 'nopermissions', '');

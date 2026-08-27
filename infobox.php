@@ -43,8 +43,7 @@ function labdefence_make_infobox($params, $labdefence, $context, $labdefenceexpi
     // Keep the student grid UI minimal (even for admins/teachers viewing the student tab).
     $layout = $params['layout'] ?? 'list';
     $isstudentgrid = ($params['mode'] ?? 0) == LABDEFENCE_TAB_STUDENT_VIEW && $layout === 'grid';
-    $islabappointments = !empty($labdefence->labdefencemode)
-        && ($params['mode'] ?? 0) == LABDEFENCE_TAB_APPOINTMENTS_VIEW;
+    $islabappointments = ($params['mode'] ?? 0) == LABDEFENCE_TAB_APPOINTMENTS_VIEW;
 
     // Module description section.
     if (!$isstudentgrid && !$islabappointments) {
@@ -91,7 +90,6 @@ function labdefence_make_infobox($params, $labdefence, $context, $labdefenceexpi
             $output .= labdefence_make_filtersection($params['mode']);
         }
     } else {
-        $output .= labdefence_make_appointmentsstatus_section($labdefence);
         $output .= labdefence_make_filtersection_reg($labdefence->isgrouplabdefence ==
             LABDEFENCE_GROUPMODE_EXISTINGGROUPS);
     }
@@ -155,51 +153,26 @@ function labdefence_make_description_section($labdefence) {
         if ($group) {
             $a = new stdClass();
             $a->groupname = $group->name;
-            $infotxt = get_string('grouplabdefence_desc_hasgroup', 'labdefence', $a);
-            $output .= labdefence_get_icon_msg('group', $infotxt);
+            $output .= labdefence_get_icon_msg('group', get_string('grouplabdefence_desc_hasgroup', 'labdefence', $a));
         } else {
-            $infotxt = get_string('grouplabdefence_desc_novalidgroup', 'labdefence');
-            $output .= labdefence_get_icon_msg('nogroup', $infotxt);
+            $output .= labdefence_get_icon_msg('nogroup', get_string('grouplabdefence_desc_novalidgroup', 'labdefence'));
         }
     }
     if (isset($labdefence->duedate)) {
         $a = new stdClass();
         $a->date = userdate($labdefence->duedate, get_string('fulldatetemplate', 'labdefence'));
         $a->time = userdate($labdefence->duedate, get_string('timetemplate', 'labdefence'));
-        if ($labdefence->duedate > time()) {
-            $infotxt = get_string('infobox_labdefence_expires', 'labdefence', $a);
-            $output .= labdefence_get_icon_msg('expires', $infotxt);
-        } else {
-            $infotxt = get_string('infobox_labdefence_expired', 'labdefence', $a);
-            $output .= labdefence_get_icon_msg('expired', $infotxt);
-        }
+        $infotxt = $labdefence->duedate > time()
+            ? get_string('infobox_labdefence_expires', 'labdefence', $a)
+            : get_string('infobox_labdefence_expired', 'labdefence', $a);
+        $output .= labdefence_get_icon_msg($labdefence->duedate > time() ? 'expires' : 'expired', $infotxt);
     } else {
-        $infotxt = get_string('infobox_labdefence_never_expires', 'labdefence');
-        $output .= labdefence_get_icon_msg('neverexpires', $infotxt);
+        $output .= labdefence_get_icon_msg('neverexpires', get_string('infobox_labdefence_never_expires', 'labdefence'));
     }
-    if ($labdefence->grade != 0) {
-        $infotxt = get_string('grading_desc_grade', 'labdefence');
-        $output .= labdefence_get_icon_msg('grade', $infotxt);
-    } else {
-        $infotxt = get_string('grading_desc_nograde', 'labdefence');
-        $output .= labdefence_get_icon_msg('nograde', $infotxt);
-    }
-    if ($labdefence->queue != 0) {
-        $infotxt = get_string('waitinglists_desc_active', 'labdefence');
-        $output .= labdefence_get_icon_msg('queues', $infotxt);
-    } else {
-        $infotxt = get_string('waitinglists_desc_notactive', 'labdefence');
-        $output .= labdefence_get_icon_msg('noqueues', $infotxt);
-    }
-    $a = new stdClass();
-    $a->min = $labdefence->userslotsmin;
-    $a->max = $labdefence->userslotsmax;
-    $infotxt = get_string('infobox_minmax', 'labdefence', $a);
-    if ($a->max == 1) {
-        $output .= labdefence_get_icon_msg('minmax1', $infotxt);
-    } else {
-        $output .= labdefence_get_icon_msg('minmax', $infotxt);
-    }
+    $output .= labdefence_get_icon_msg(
+        $labdefence->grade != 0 ? 'grade' : 'nograde',
+        get_string($labdefence->grade != 0 ? 'grading_desc_grade' : 'grading_desc_nograde', 'labdefence')
+    );
 
     return $OUTPUT->box($output, 'generalbox', 'intro');
 }
@@ -207,38 +180,11 @@ function labdefence_make_myapp_section($params, $labdefence, $apps) {
     global $USER;
 
     $output = "";
-    $groupstr = "";
     $novalidgroup = false;
-    if (labdefence_is_group_mode()) {
-        if (!$group = labdefence_fetch_user_group($USER->id, $labdefence->id)) {
-            $novalidgroup = true;
-        }
-        $groupstr = "_group";
+    if (labdefence_is_group_mode() && !labdefence_fetch_user_group($USER->id, $labdefence->id)) {
+        $novalidgroup = true;
     }
-    if (!$novalidgroup) {
-        $a = new stdClass();
-        $a->booked = labdefence_count_bookedslots($labdefence->id, isset($group->id) ? null : $USER->id, $group->id ?? null);
-        $userslotsstate = labdefence_multiplebookings_status($a->booked, $labdefence);
-        $a->max = $labdefence->userslotsmax;
-        $a->min = $labdefence->userslotsmin;
-        $a->left = $labdefence->userslotsmax - $a->booked;
-        $statusbarmsg = "";
-        $minreached = false;
-        $statusbarstatusmsg = get_string('infobox_myslot_userslots_status', 'labdefence', $a);
-        if ($userslotsstate == LABDEFENCE_USERSLOTS_MIN_NOT_REACHED) {
-            $statusbarmsg .= get_string('infobox_myslot_userslots_min_not_reached'.$groupstr, 'labdefence', $a);
-        } else if ($userslotsstate == LABDEFENCE_USERSLOTS_MAX_REACHED) {
-            $minreached = true;
-            $statusbarmsg .= get_string('infobox_myslot_userslots_max_reached'.$groupstr, 'labdefence', $a);
-        } else {
-            $minreached = true;
-            $statusbarmsg .= get_string('infobox_myslot_userslots_min_reached'.$groupstr, 'labdefence', $a).
-                ' '.get_string('infobox_myslot_userslots_left'.$groupstr, 'labdefence', $a);
-        }
-        $statusbar = labdefence_userstatus_bar($a->booked, $a->max, $minreached, $statusbarstatusmsg, $statusbarmsg);
-        $output .= $statusbar;
-    }
-    if (count($apps) > 0) {
+    if (!$novalidgroup && count($apps) > 0) {
         if ($params['limitedwidth']) {
             $columns = array('datetime', 'participants', 'teacher', 'status', 'actions');
             $align = array('left', 'left', 'left', 'center', 'center');
@@ -259,81 +205,9 @@ function labdefence_make_myapp_section($params, $labdefence, $apps) {
     return labdefence_make_section('infobox_myslot', $output);
 }
 function labdefence_make_registrationstatistic_section($labdefence, $entries) {
-    $barwidth = 25;
-    $a = new stdClass();
-    $a->min = $labdefence->userslotsmin;
-    $a->max = $labdefence->userslotsmax;
-    if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
-        list($a->entries, $undermin, $a->maxreached) =
-            labdefence_registration_statistics($labdefence, true, $entries,
-                $labdefence->userslotsmin, $labdefence->userslotsmax);
-        $a->minreached = (int) $a->entries - (int) $undermin;
-        $messageminreached = get_string('infobox_statistic_minreached_group', 'labdefence', $a);
-        $messagemaxreached = get_string('infobox_statistic_maxreached_group', 'labdefence', $a);
-    } else {
-        list($a->entries, $undermin, $a->maxreached) =
-            labdefence_registration_statistics($labdefence, false, $entries,
-                $labdefence->userslotsmin, $labdefence->userslotsmax);
-        $a->minreached = (int) $a->entries - (int) $undermin;
-        $messageminreached = get_string('infobox_statistic_minreached', 'labdefence', $a);
-        $messagemaxreached = get_string('infobox_statistic_maxreached', 'labdefence', $a);
-    }
-    $allminreached = $undermin ? false : true;
-    $allmaxreached = (int) $a->entries == (int) $a->maxreached ? true : false;
-
-    $out = "";
-
-    // Minreached bar.
-    $out .= html_writer::start_div('registrationstatusbar mb-3 w-100', array('title' => $messageminreached));
-    if ($allminreached) {
-        $out .= html_writer::div(' ',
-            'registrationstatusbarleg align-middle border border-success bg-success rounded-left rounded-right',
-            array('style' => "width: $barwidth%"));
-    } else {
-        $partialfullwidth = $a->minreached * 100 / $a->entries * $barwidth / 100;
-        $partialemptywidth = $barwidth - $partialfullwidth;
-        if ($partialfullwidth > 0) {
-            $out .= html_writer::div(' ',
-                'registrationstatusbarleg align-middle border border-info bg-info rounded-left',
-                array('style' => "width: $partialfullwidth%"));
-            $out .= html_writer::div(' ', 'registrationstatusbarleg align-middle border border-info rounded-right',
-                array('style' => "width: $partialemptywidth%"));
-        } else {
-            $out .= html_writer::div(' ',
-                'registrationstatusbarleg align-middle border border-info rounded-right rounded-left',
-                array('style' => "width: $partialemptywidth%"));
-        }
-    }
-    $out .= html_writer::div($messageminreached, 'd-inline ml-3');
-    $out .= html_writer::end_div();
-
-    // Maxreached bar.
-    if ($labdefence->userslotsmin != $labdefence->userslotsmax) {
-        $out .= html_writer::start_div('registrationstatusbar mb-4 w-100', array('title' => $messagemaxreached));
-        if ($allmaxreached) {
-            $out .= html_writer::div(' ',
-                'registrationstatusbarleg align-middle border border-success bg-success rounded-left rounded-right',
-                array('style' => "width: $barwidth%"));
-        } else {
-            $partialfullwidth = $a->maxreached * 100 / $a->entries * $barwidth / 100;
-            $partialemptywidth = $barwidth - $partialfullwidth;
-            if ($partialfullwidth > 0) {
-                $out .= html_writer::div(' ',
-                    'registrationstatusbarleg align-middle border border-info bg-info rounded-left',
-                    array('style' => "width: $partialfullwidth%"));
-                $out .= html_writer::div(' ', 'registrationstatusbarleg align-middle border border-info rounded-right',
-                    array('style' => "width: $partialemptywidth%"));
-            } else {
-                $out .= html_writer::div(' ',
-                    'registrationstatusbarleg align-middle border border-info rounded-right rounded-left',
-                    array('style' => "width: $partialemptywidth%"));
-            }
-        }
-        $out .= html_writer::div($messagemaxreached, 'd-inline-block ml-3');
-        $out .= html_writer::end_div();
-    }
-
-    return labdefence_make_section('infobox_registrationstatistic', $out);
+    // Legacy global min/max booking quotas were removed in R23.9. The registration
+    // status table itself remains authoritative, so there is no quota progress bar.
+    return '';
 }
 function labdefence_make_filtersection($mode) {
     global $OUTPUT;

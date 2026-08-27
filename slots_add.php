@@ -50,8 +50,7 @@ if ($data = $mform->get_data()) {  // When page is called the first time (=empty
     if (isset($data->addday)) {  // Additional slot fields are to be displayed.
         labdefence_display_form($mform, get_string('title_add', 'labdefence'));
     } else {  // Submit button was pressed and submitted form data has no errors.
-        $schedulelock = !empty($labdefence->labdefencemode)
-            ? labdefence_acquire_schedule_mutation_lock((int)$labdefence->id) : null;
+        $schedulelock = labdefence_acquire_schedule_mutation_lock((int)$labdefence->id);
         try {
             list($slotids, $slotsnotcreatedduetodeadline, $slotsnotcreatedduetopasttime, $messages) =
                 labdefence_add_new_slots($data);

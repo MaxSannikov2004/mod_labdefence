@@ -90,8 +90,7 @@ function labdefence_generate_appointments_view($params, $instance) {
     global $PAGE, $OUTPUT, $USER;
     $PAGE->requires->js_call_amd('mod_labdefence/initcheckboxes', 'init', array(false));
 
-    if (labdefence_labdefence_enabled($instance->labdefence)
-            && has_capability('mod/labdefence:evalslots', $instance->context, $USER, false)
+    if (has_capability('mod/labdefence:evalslots', $instance->context, $USER, false)
             && !has_capability('mod/labdefence:viewalltrainerlanes', $instance->context, $USER, false)
             && !optional_param('legacystaffview', 0, PARAM_BOOL)) {
         $viewmodel = \mod_labdefence\local\presentation\teacher_console::build($instance, (int)$USER->id);
@@ -108,8 +107,7 @@ function labdefence_generate_appointments_view($params, $instance) {
     // In Lab Defence Mode ordinary teachers are lane-scoped. The legacy list renderer
     // predates selected-mentor lanes and can aggregate the whole slot, so only coordinators
     // may use it; ordinary teachers are routed through the lane-filtered grid.
-    $lablanerestricted = labdefence_labdefence_enabled($instance->labdefence)
-        && !has_capability('mod/labdefence:viewalltrainerlanes', $instance->context);
+    $lablanerestricted = !has_capability('mod/labdefence:viewalltrainerlanes', $instance->context);
     if ($lablanerestricted) {
         $params['layout'] = 'grid';
     } else {
@@ -158,8 +156,7 @@ function labdefence_generate_student_view($params, $instance) {
         && !has_capability('mod/labdefence:viewregistrations', $context, $USER, false)
         && !has_capability('mod/labdefence:addslots', $context, $USER, false)
         && !has_capability('mod/labdefence:assignslots', $context, $USER, false);
-    if ($issimplestudent && labdefence_labdefence_enabled($instance->labdefence)
-            && !optional_param('legacygrid', 0, PARAM_BOOL)) {
+    if ($issimplestudent && !optional_param('legacygrid', 0, PARAM_BOOL)) {
         global $PAGE, $OUTPUT;
         $viewmodel = \mod_labdefence\local\presentation\student_page::build($instance);
         $PAGE->requires->js_call_amd('mod_labdefence/studentbooking', 'init', [
@@ -380,13 +377,11 @@ function labdefence_generate_student_grid_view(array $params, stdClass $instance
         $labsubjectgroup = labdefence_fetch_user_group($USER->id, $labdefence->id);
         $labsubjectgroupid = $labsubjectgroup ? (int)$labsubjectgroup->id : 0;
     }
-    $availablelabitems = labdefence_labdefence_enabled($labdefence)
-        ? labdefence_labdefence_get_available_labitems(
-            $labdefence,
-            $labsubjectgroupid ? null : (int)$USER->id,
-            $labsubjectgroupid ?: null
-        )
-        : array();
+    $availablelabitems = labdefence_labdefence_get_available_labitems(
+        $labdefence,
+        $labsubjectgroupid ? null : (int)$USER->id,
+        $labsubjectgroupid ?: null
+    );
     $labconfig = array();
     foreach ($availablelabitems as $labitem) {
         $labconfig[] = array(
@@ -397,7 +392,7 @@ function labdefence_generate_student_grid_view(array $params, stdClass $instance
         );
     }
     $labnamemap = array();
-    if (labdefence_labdefence_enabled($labdefence)) {
+    if (true) {
         foreach (\mod_labdefence\local\labitem_manager::get_all((int)$labdefence->id, false) as $labitem) {
             $labnamemap[(int)$labitem->id] = format_string($labitem->name);
         }
@@ -406,7 +401,7 @@ function labdefence_generate_student_grid_view(array $params, stdClass $instance
     // Current active defence is preserved when the student moves an existing booking.
     // Surface it explicitly in the modal instead of making reregister look like a new defence.
     $activelabconfig = null;
-    if (labdefence_labdefence_enabled($labdefence)) {
+    if (true) {
         $activeparams = ['activelabdefenceid' => (int)$labdefence->id];
         if ($labsubjectgroupid) {
             $activesubject = 'a.groupid = :activesubjectid';
@@ -538,25 +533,6 @@ function labdefence_generate_student_grid_view(array $params, stdClass $instance
             }
             if (!empty($r->labitemid)) {
                 $userlabitem[$sid] = (int)$r->labitemid;
-            }
-        }
-    }
-
-    if (labdefence_labdefence_enabled($labdefence)) {
-        if ($labsubjectgroupid) {
-            $sql = "SELECT q.slotid, q.labitemid
-                      FROM {labdefence_slot_queues} q
-                     WHERE q.groupid = :gid AND q.slotid $insql";
-            $qparams = array('gid' => $labsubjectgroupid) + $inparams;
-        } else {
-            $sql = "SELECT q.slotid, q.labitemid
-                      FROM {labdefence_slot_queues} q
-                     WHERE q.userid = :uid AND q.slotid $insql";
-            $qparams = array('uid' => (int)$USER->id) + $inparams;
-        }
-        foreach ($DB->get_records_sql($sql, $qparams) as $row) {
-            if (!empty($row->labitemid) && empty($userlabitem[(int)$row->slotid])) {
-                $userlabitem[(int)$row->slotid] = (int)$row->labitemid;
             }
         }
     }
@@ -1033,7 +1009,6 @@ function labdefence_generate_student_grid_view(array $params, stdClass $instance
         'weekstart' => (int)$selectedweek['weekstart'],
         'sesskey' => sesskey(),
         'viewaction' => (new moodle_url('/mod/labdefence/view_action.php'))->out(false),
-        'labdefencemode' => labdefence_labdefence_enabled($labdefence),
         'labitems' => $labconfig,
         'activelabitem' => $activelabconfig,
     )));
@@ -1233,7 +1208,7 @@ function labdefence_generate_student_grid_view(array $params, stdClass $instance
                 }
 
                 $actionlabel = $state['action'] ? get_string('btn_' . $state['action'], 'labdefence') : '';
-                if (labdefence_labdefence_enabled($labdefence) && $state['action'] === 'reregister') {
+                if ($state['action'] === 'reregister') {
                     $actionlabel = get_string('labrescheduleaction', 'labdefence');
                 }
                 $disabled = !empty($state['disabled']);
@@ -1365,19 +1340,10 @@ function labdefence_generate_trainer_grid_view(array $params, stdClass $instance
         }
     }
 
-    // Role-based visibility. Legacy Lab Defence keeps its historical capability semantics.
-    // Lab Defence requires explicit all-lanes authority because ordinary teachers also have
-    // addslots/editslots by default and those capabilities must not reveal parallel mentor lanes.
+    // Ordinary teachers are lane-scoped; only explicit all-lanes authority reveals parallel mentor lanes.
     $context = $instance->context;
-    $lablanescope = labdefence_labdefence_enabled($labdefence);
-    if ($lablanescope) {
-        $isprivileged = has_capability('mod/labdefence:viewalltrainerlanes', $context, $USER, false)
-            || has_capability('moodle/site:config', \context_system::instance(), $USER, false);
-    } else {
-        $isprivileged = has_capability('mod/labdefence:editslots', $context, $USER, false)
-            || has_capability('mod/labdefence:addslots', $context, $USER, false)
-            || has_capability('moodle/site:config', \context_system::instance(), $USER, false);
-    }
+    $isprivileged = has_capability('mod/labdefence:viewalltrainerlanes', $context, $USER, false)
+        || has_capability('moodle/site:config', \context_system::instance(), $USER, false);
 
     // Optional restriction: mentors should only see students from their groups (in activity grouping).
     $mentorstudentmap = null;
@@ -1390,36 +1356,26 @@ function labdefence_generate_trainer_grid_view(array $params, stdClass $instance
         $allowedgroupset = array_flip($mentorstudentmap['groupids']);
     }
     $selectedmentorslots = [];
-    if (!$isprivileged && $lablanescope) {
-        [$selectedappsql, $selectedappparams] = $DB->get_in_or_equal(
+    if (!$isprivileged) {
+        [$selectedappsql, $selectedparams] = $DB->get_in_or_equal(
             $slotids, SQL_PARAMS_NAMED, 'gridselectedappslot'
         );
-        [$selectedqueuesql, $selectedqueueparams] = $DB->get_in_or_equal(
-            $slotids, SQL_PARAMS_NAMED, 'gridselectedqueueslot'
-        );
-        $selectedparams = $selectedappparams + $selectedqueueparams + [
-            'gridselectedmentor' => (int)$USER->id,
-            'gridselectedqueue' => (int)$USER->id,
-        ];
+        $selectedparams['gridselectedmentor'] = (int)$USER->id;
         $selectedmentorslots = array_fill_keys(array_map('intval', $DB->get_fieldset_sql(
             "SELECT DISTINCT a.slotid
                FROM {labdefence_slot_appointments} a
-              WHERE a.slotid {$selectedappsql} AND a.teacherapplicantid = :gridselectedmentor
-              UNION
-             SELECT DISTINCT q.slotid
-               FROM {labdefence_slot_queues} q
-              WHERE q.slotid {$selectedqueuesql} AND q.teacherapplicantid = :gridselectedqueue",
+              WHERE a.slotid {$selectedappsql} AND a.teacherapplicantid = :gridselectedmentor",
             $selectedparams
         )), true);
     }
     if (!$isprivileged) {
         $slots = array_values(array_filter($slots, function($slot) use ($USER, $slottrainerids,
-                $selectedmentorslots, $lablanescope) {
+                $selectedmentorslots) {
             $sid = (int)$slot->id;
             if (!empty($slottrainerids[$sid]) && in_array((int)$USER->id, $slottrainerids[$sid], true)) {
                 return true;
             }
-            if ($lablanescope && !empty($selectedmentorslots[$sid])) {
+            if (!empty($selectedmentorslots[$sid])) {
                 return true;
             }
             return property_exists($slot, 'teacherid') && !empty($slot->teacherid)
@@ -2009,10 +1965,10 @@ function labdefence_generate_trainer_grid_view(array $params, stdClass $instance
  *
  * @param array $params
  * @param stdClass $slot
- * @return array{action:string, disabled:bool, isuserslot:bool, isalreadyinqueue:bool}
+ * @return array{action:string, disabled:bool, isuserslot:bool}
  */
 function labdefence_get_slot_action_state(array $params, stdClass $slot): array {
-    global $DB, $USER;
+    global $USER;
 
     $slotx = new labdefence_slot($slot);
     list(, , $labdefence, $context) = labdefence_get_course_module_data();
@@ -2023,11 +1979,9 @@ function labdefence_get_slot_action_state(array $params, stdClass $slot): array 
     $labdefencedisabled = $slotx->labdefence_unavailable() || $slotx->labdefence_expired();
     $slotexpired = $slotx->is_past_due() || $slotx->is_past_deadline();
     $slotfull = $slotx->is_full();
-
     $disabled = $labdefencedisabled || !$slotx->labdefence_groupmode_user_has_access() || $slotx->is_evaluated();
 
     if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
-        $isalreadyinqueue = $slotx->is_group_in_queue();
         if ($group = labdefence_fetch_user_group($USER->id, $labdefence->id)) {
             $bookingpolicy = labdefence_subject_booking_policy($labdefence, null, (int)$group->id);
             $lefttobook = $bookingpolicy['lefttobook'];
@@ -2039,7 +1993,6 @@ function labdefence_get_slot_action_state(array $params, stdClass $slot): array 
             $dailylimitreached = true;
         }
     } else {
-        $isalreadyinqueue = $slotx->is_user_in_queue($USER->id);
         $bookingpolicy = labdefence_subject_booking_policy($labdefence, (int)$USER->id, null);
         $lefttobook = $bookingpolicy['lefttobook'];
         $hasbookedalready = $bookingpolicy['hasactiveappointment'];
@@ -2047,8 +2000,6 @@ function labdefence_get_slot_action_state(array $params, stdClass $slot): array 
     }
 
     $action = '';
-    $isqueueable = $labdefence->queue && !$isalreadyinqueue && !$disabled;
-
     if ($isuserslot) {
         $action = 'unregister';
         $disabled |= !$rightunregister || $slotexpired || $slotx->is_evaluated();
@@ -2057,32 +2008,18 @@ function labdefence_get_slot_action_state(array $params, stdClass $slot): array 
         if ($lefttobook) {
             $action = 'register';
             $disabled |= $dailylimitreached;
-        } else {
-            if ($hasbookedalready) {
-                // Reregister atomically replaces the current appointment(s),
-                // so it does not consume an extra daily booking.
-                $action = 'reregister';
-            } else {
-                $action = '';
-            }
+        } else if ($hasbookedalready) {
+            // Reregister atomically replaces the current appointment(s).
+            $action = 'reregister';
         }
-    } else if ($slotfull) {
-        if ($isqueueable) {
-            $action = 'queue';
-            $disabled |= !$rightregister || $slotexpired || !$lefttobook;
-        }
-    }
-
-    if ($isalreadyinqueue) {
-        $action = 'unqueue';
-        $disabled |= !$rightunregister || $slotexpired;
+    } else {
+        $disabled = true;
     }
 
     return array(
         'action' => $action,
         'disabled' => (bool)$disabled,
         'isuserslot' => (bool)$isuserslot,
-        'isalreadyinqueue' => (bool)$isalreadyinqueue,
     );
 }
 
@@ -2178,8 +2115,6 @@ function labdefence_end_form() {
 }
 
 function labdefence_generate_tab_row($params, $context) {
-    global $OUTPUT;
-
     $thirdnav = array();
     $thirdnavlink = array();
     $url = new moodle_url('/mod/labdefence/view.php', array('id' => $params['id']));
@@ -2188,40 +2123,28 @@ function labdefence_generate_tab_row($params, $context) {
             || has_capability('mod/labdefence:viewmyslots', $context, null, true)) {
         $url->param('mode', LABDEFENCE_TAB_APPOINTMENTS_VIEW);
         $thirdnavlink[LABDEFENCE_TAB_APPOINTMENTS_VIEW] = $url->out();
-        $thirdnav[$thirdnavlink[LABDEFENCE_TAB_APPOINTMENTS_VIEW]] = get_string('taballapp', 'labdefence');
+        $thirdnav[$thirdnavlink[LABDEFENCE_TAB_APPOINTMENTS_VIEW]] = get_string('labtabappointments', 'labdefence');
     }
-
     if (has_capability('mod/labdefence:viewregistrations', $context, null, true)) {
         $url->param('mode', LABDEFENCE_TAB_REGISTRATION_STATUS_VIEW);
         $thirdnavlink[LABDEFENCE_TAB_REGISTRATION_STATUS_VIEW] = $url->out();
-        $thirdnav[$thirdnavlink[LABDEFENCE_TAB_REGISTRATION_STATUS_VIEW]] = get_string('tabstatus', 'labdefence');
+        $thirdnav[$thirdnavlink[LABDEFENCE_TAB_REGISTRATION_STATUS_VIEW]] = get_string('labtabstatus', 'labdefence');
     }
-
     if (has_capability('mod/labdefence:viewstudentview', $context, null, true)) {
         $url->param('mode', LABDEFENCE_TAB_STUDENT_VIEW);
         $thirdnavlink[LABDEFENCE_TAB_STUDENT_VIEW] = $url->out();
-        $thirdnav[$thirdnavlink[LABDEFENCE_TAB_STUDENT_VIEW]] = get_string('tabstud', 'labdefence');
+        $thirdnav[$thirdnavlink[LABDEFENCE_TAB_STUDENT_VIEW]] = get_string('labtabstudent', 'labdefence');
+    }
+    if (count($thirdnavlink) <= 1) {
+        return '';
     }
 
-    if (count($thirdnavlink) > 1) {
-        if (!empty($params['labdefencemode'])) {
-            $labels = [
-                LABDEFENCE_TAB_APPOINTMENTS_VIEW => get_string('labtabappointments', 'labdefence'),
-                LABDEFENCE_TAB_REGISTRATION_STATUS_VIEW => get_string('labtabstatus', 'labdefence'),
-                LABDEFENCE_TAB_STUDENT_VIEW => get_string('labtabstudent', 'labdefence'),
-            ];
-            $tabs = '';
-            foreach ($thirdnavlink as $mode => $link) {
-                $class = 'btn ' . ((int)$mode === (int)$params['mode'] ? 'btn-primary' : 'btn-secondary');
-                $tabs .= html_writer::link($link, $labels[(int)$mode] ?? ($thirdnav[$link] ?? ''), ['class' => $class]);
-            }
-            return html_writer::div($tabs, 'labdefence-labdefence-tabs d-flex flex-wrap mb-3');
-        }
-        $urlselector = new \url_select($thirdnav, $thirdnavlink[$params['mode']]);
-        return $OUTPUT->render($urlselector);
-    } else {
-        return ''; // If only one select option is enabled, hide the selector altogether.
+    $tabs = '';
+    foreach ($thirdnavlink as $mode => $link) {
+        $class = 'btn ' . ((int)$mode === (int)$params['mode'] ? 'btn-primary' : 'btn-secondary');
+        $tabs .= html_writer::link($link, $thirdnav[$link] ?? '', ['class' => $class]);
     }
+    return html_writer::div($tabs, 'labdefence-labdefence-tabs d-flex flex-wrap mb-3');
 }
 
 function labdefence_generate_actionlink_bar($context, $labdefenceexpired, $labdefence) {
@@ -2488,11 +2411,6 @@ function labdefence_generate_table_content($columns, $params, $labdefence, $only
                 }
             }
             $slotx = new labdefence_slot($slot);
-            if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
-                      $alreadyinqueue = $slotx->is_group_in_queue();
-            } else {
-                      $alreadyinqueue = $slotx->is_user_in_queue($USER->id);
-            }
             if (!$slotx->is_available()) {
                 if ($params['mode'] != LABDEFENCE_TAB_STUDENT_VIEW || $isuserslot) {
                     $row = $rows[] = new html_table_row();
@@ -2501,13 +2419,8 @@ function labdefence_generate_table_content($columns, $params, $labdefence, $only
                     continue; // Slot isn't available yet.
                 }
             } else {
-                if ($labdefence->queue && $alreadyinqueue) {
-                    $row = $rows[] = new html_table_row();
-                    $row->attributes['class'] = 'queueing';
-                } else {
-                    $row = $rows[] = new html_table_row();
-                    $row->attributes['class'] = '';
-                }
+                $row = $rows[] = new html_table_row();
+                $row->attributes['class'] = '';
             }
             if ($slotx->has_participants()) {
                 $row->attributes['class'] .= 'registered';
@@ -2702,7 +2615,6 @@ function labdefence_get_reg_status_table_entries_group($params) {
         $cols = $DB->get_columns('labdefence_slots');
         $hasteacherid = !empty($cols['teacherid']);
         $mentorcond1 = $hasteacherid ? '(s.teacherid = :tid OR t.trainerid = :tid)' : '(t.trainerid = :tid)';
-        $mentorcond2 = $hasteacherid ? '(s2.teacherid = :tid2 OR t2.trainerid = :tid2)' : '(t2.trainerid = :tid2)';
 
         $mygroupids = $DB->get_fieldset_sql(
             "SELECT DISTINCT sa.groupid
@@ -2710,15 +2622,8 @@ function labdefence_get_reg_status_table_entries_group($params) {
                  JOIN {labdefence_slots} s ON s.id = sa.slotid
             LEFT JOIN {labdefence_slot_trainer} t ON t.slotid = s.id
                 WHERE s.labdefenceid = :orgid AND sa.groupid IS NOT NULL AND sa.groupid > 0
-                  AND $mentorcond1
-              UNION
-             SELECT DISTINCT q.groupid
-                 FROM {labdefence_slot_queues} q
-                 JOIN {labdefence_slots} s2 ON s2.id = q.slotid
-            LEFT JOIN {labdefence_slot_trainer} t2 ON t2.slotid = s2.id
-                WHERE s2.labdefenceid = :orgid2 AND q.groupid IS NOT NULL AND q.groupid > 0
-                  AND $mentorcond2",
-            array('orgid' => $labdefence->id, 'tid' => $USER->id, 'orgid2' => $labdefence->id, 'tid2' => $USER->id)
+                  AND $mentorcond1",
+            array('orgid' => $labdefence->id, 'tid' => $USER->id)
         );
         if (!$mygroupids) {
             return array();
@@ -2840,20 +2745,13 @@ function labdefence_get_reg_status_table_entries($params) {
         $cols = $DB->get_columns('labdefence_slots');
         $hasteacherid = !empty($cols['teacherid']);
         $mentorcond1 = $hasteacherid ? '(s.teacherid = :tid OR t.trainerid = :tid)' : '(t.trainerid = :tid)';
-        $mentorcond2 = $hasteacherid ? '(s2.teacherid = :tid2 OR t2.trainerid = :tid2)' : '(t2.trainerid = :tid2)';
         $studentids = $DB->get_fieldset_sql(
             "SELECT DISTINCT sa.userid
                  FROM {labdefence_slot_appointments} sa
                  JOIN {labdefence_slots} s ON s.id = sa.slotid
             LEFT JOIN {labdefence_slot_trainer} t ON t.slotid = s.id
-                WHERE s.labdefenceid = :orgid AND $mentorcond1
-              UNION
-             SELECT DISTINCT q.userid
-                 FROM {labdefence_slot_queues} q
-                 JOIN {labdefence_slots} s2 ON s2.id = q.slotid
-            LEFT JOIN {labdefence_slot_trainer} t2 ON t2.slotid = s2.id
-                WHERE s2.labdefenceid = :orgid2 AND $mentorcond2",
-            array('orgid' => $labdefence->id, 'tid' => $USER->id, 'orgid2' => $labdefence->id, 'tid2' => $USER->id)
+                WHERE s.labdefenceid = :orgid AND $mentorcond1",
+            array('orgid' => $labdefence->id, 'tid' => $USER->id)
         );
         if (!$studentids) {
             return array();
@@ -2991,7 +2889,6 @@ function labdefence_generate_registration_table_content($columns, $params, $labd
     if ($entries) {
         if ($entries->valid()) {
             $rows = array();
-            $queueable = labdefence_is_queueable();
             if ($groupmode) {
                 $slotswitch = "";
                 $groupswitch = "";
@@ -3049,11 +2946,6 @@ function labdefence_generate_registration_table_content($columns, $params, $labd
                                             $entry->teacherapplicantid,
                                             $entry->teacherapplicanttimemodified
                                         );
-                                    }
-                                    if ($queueable) {
-                                        $list .= "<span style='display: table-cell'>" .
-                                            labdefence_reg_waitinglist_status($labdefence->id, null, $entry->id)
-                                            . "</span>";
                                     }
                                     $cell = $row->cells[] = new html_table_cell($list);
                                     break;
@@ -3234,12 +3126,7 @@ function labdefence_generate_registration_table_content($columns, $params, $labd
                                 }
                                 break;
                             case 'appdetails':
-                                if ($queueable) {
-                                    $outcell = labdefence_reg_waitinglist_status($labdefence->id, $entry->id);
-                                } else {
-                                    $outcell = '';
-                                }
-                                $outcell .= labdefence_reg_labdefence_app_details($labdefence, $groupmode, $entry->appid);
+                                $outcell = labdefence_reg_labdefence_app_details($labdefence, $groupmode, $entry->appid);
                                 $outcell = trim($outcell);
                                 if ($outcell != "-" && $outcell != "") {
                                     $cell = $row->cells[] = new html_table_cell($outcell);
@@ -3578,54 +3465,6 @@ function labdefence_reg_labdefence_app_details($labdefence, $groupmode, $id, $us
     return $list;
 }
 
-function labdefence_reg_waitinglist_status($labdefenceid, $userid = 0, $groupid = 0) {
-    global $DB;
-
-    $list = "";
-    if ($groupid) {
-        $query = "SELECT DISTINCT s.id, s.starttime, s.duration, s.location
-                FROM {labdefence_slot_queues} q
-				INNER JOIN {labdefence_slots} s ON s.id = q.slotid
-				WHERE q.groupid = :groupid and s.labdefenceid = :labdefenceid";
-        $par = array('groupid' => $groupid, 'labdefenceid' => $labdefenceid);
-    } else {
-        $query = "SELECT DISTINCT s.id, s.starttime, s.duration, s.location FROM {user} u
-				INNER JOIN {labdefence_slot_queues} q ON q.userid = u.id
-				INNER JOIN {labdefence_slots} s ON s.id = q.slotid
-				WHERE u.id = :userid and s.labdefenceid = :labdefenceid";
-        $par = array('userid' => $userid, 'labdefenceid' => $labdefenceid);
-    }
-    if ($slot = $DB->get_record_sql($query, $par)) {
-        $slotx = new labdefence_slot($slot->id);
-        if ($groupid) {
-            $position = $slotx->is_group_in_queue($groupid);
-        } else {
-            $position = $slotx->is_user_in_queue($userid);
-        }
-        $list = html_writer::span(get_string('inwaitingqueue', 'labdefence'), 'font-italic');
-        $slotinfo = str_replace("<br />", " ", labdefence_date_time($slot));
-        $slotinfo .= "<br>" . get_string('teacherid', 'labdefence') . ": ";
-        $trainerstr = "";
-        if ($trainers = labdefence_get_slot_trainers($slot->id, true)) {
-            $conn = "";
-            foreach ($trainers as $trainer) {
-                $trainerstr .= $conn . $trainer->firstname . " " . $trainer->lastname;
-                $conn = ", ";
-            }
-        }
-        $slotinfo .= $trainerstr ?? "-";
-        $slotinfo .= "<br>" . get_string('location', 'labdefence') . ": ";
-        $slotinfo .= $slot->location ?? "-";
-        $slotinfo .= "<br>" . get_string('position', 'labdefence') . ": ";
-        $slotinfo .= $position;
-        $list .= "<span style=\"cursor:help;\"> " .
-            labdefence_get_fa_icon('fa fa-info-circle', $slotinfo) . "</span>";
-    }
-
-    return $list;
-
-}
-
 function labdefence_teacher_action($params, $entry, $context, $labdefence, $groupmode) {
 
     $evalurl = new moodle_url(
@@ -3760,18 +3599,6 @@ function labdefence_get_participant_list($params, $slot, $app) {
             } else {
                 $firstline .= html_writer::span(get_string('places_taken_pl', 'labdefence', $a), 'font-italic text-danger mr-1');
             }
-            if (labdefence_is_queueable()) {
-                $inqueue = count($DB->get_records('labdefence_slot_queues', array('slotid' => $slot->id)));
-                if ($inqueue) {
-                    $a->inqueue = $inqueue;
-                    $slotx = new labdefence_slot($slot);
-                    if ($a->queueposition = $slotx->is_user_in_queue($USER->id)) {
-                        $firstline .= labdefence_write_places_inqueue_position($a);
-                    } else {
-                        $firstline .= labdefence_write_places_inqueue($a, $slot, $params);
-                    }
-                }
-            }
         }
         if ($studentview) {
             $participantsvisible = $countapps && !$notcollapsed &&
@@ -3791,22 +3618,6 @@ function labdefence_get_participant_list($params, $slot, $app) {
             $firstline .= html_writer::span(get_string('group_slot_available', 'labdefence'), 'font-italic mr-1');
         } else {
             $firstline .= html_writer::span(get_string('group_slot_full', 'labdefence'), 'font-italic text-danger mr-1');
-            if (labdefence_is_queueable()) {
-                $sql = "SELECT COUNT(distinct q.groupid) FROM {labdefence_slot_queues} q
-                        WHERE q.slotid = :slotid";
-                $paramssql = array('slotid' => $slot->id);
-                $inqueues = $DB->count_records_sql($sql, $paramssql);
-                if ($inqueues) {
-                    $a = new stdClass();
-                    $a->inqueue = $inqueues;
-                    $slotx = new labdefence_slot($slot);
-                    if ($a->queueposition = $slotx->is_group_in_queue()) {
-                        $firstline .= labdefence_write_places_inqueue_position($a);
-                    } else {
-                        $firstline .= labdefence_write_places_inqueue($a, $slot, $params);
-                    }
-                }
-            }
         }
         $firstline = html_writer::div($firstline.$slotvisibilitystr, 'text-nowrap');
     }
@@ -4298,7 +4109,7 @@ function labdefence_get_reg_button($action, $slotid, $params, $disabled = false)
             $actionparams['weekstart'] = (int)$params['weekstart'];
         }
         list(, , $labdefence) = labdefence_get_course_module_data();
-        $useslabselector = labdefence_labdefence_enabled($labdefence) && in_array($action, array('register', 'queue'), true);
+        $useslabselector = $action === 'register';
         $actionurl = new moodle_url(
             $useslabselector ? '/mod/labdefence/labbook.php' : '/mod/labdefence/view_action.php',
             $actionparams
@@ -4426,86 +4237,6 @@ function labdefence_register_popup() {
     return $elementid;
 }
 
-function labdefence_write_places_inqueue_position($a) {
-    $output = "";
-    $output .= labdefence_get_fa_icon("fa fa-coffee mr-1 ml-1")."<span class='mr-1 text-danger font-italic'>" .
-        get_string('places_inqueue_withposition', 'labdefence', $a) . "</span>";
-    return $output;
-}
-
-function labdefence_write_places_inqueue($a, $slot, $params) {
-    $output = "";
-    $output .= "<span class='mr-1 font-italic'>" . get_string('places_inqueue', 'labdefence', $a);
-    if ($params['mode'] != LABDEFENCE_TAB_STUDENT_VIEW || $slot->visibility == LABDEFENCE_VISIBILITY_ALL) {
-        if (labdefence_is_group_mode()) {
-            $wlinfo = labdefence_get_entries_queue_group($slot);
-        } else {
-            $wlinfo = labdefence_get_entries_queue($slot);
-        }
-            $output .= labdefence_get_fa_icon('fa fa-info-circle ml-1', $wlinfo);
-    }
-    $output .= "</span>";
-    return $output;
-}
-
-function labdefence_get_entries_queue($slot) {
-    global $DB;
-
-    $output = "";
-    $paramssql = array('slotid' => $slot->id);
-    $slotquery = 'SELECT u.id, u.firstname, u.lastname, q.id
-				FROM {labdefence_slots} s
-				INNER JOIN {labdefence_slot_queues} q ON s.id = q.slotid
-				INNER JOIN {user} u ON u.id = q.userid
-				WHERE s.id = :slotid
-				ORDER BY q.id';
-
-    if ($queueentries = $DB->get_records_sql($slotquery, $paramssql)) {
-        $i = 0;
-        $lf = "";
-        foreach ($queueentries as $qe) {
-            $i++;
-            $output .= $lf . $i . ". " . $qe->firstname . " " . $qe->lastname;
-            $lf = "<br>";
-        }
-    }
-
-    return $output;
-}
-
-function labdefence_get_entries_queue_group($slot) {
-    global $DB;
-
-    $output = "";
-    $paramssql = array('slotid' => $slot->id);
-    $slotquery = 'SELECT DISTINCT g.id, g.name as gname, q.id
-				FROM {labdefence_slots} s
-				INNER JOIN {labdefence_slot_queues} q ON s.id = q.slotid
-				INNER JOIN {groups} g ON g.id = q.groupid
-				WHERE s.id = :slotid
-				ORDER BY q.id';
-
-    if ($queueentries = $DB->get_records_sql($slotquery, $paramssql)) {
-        $i = 0;
-        $lf = "";
-        foreach ($queueentries as $qe) {
-            $i++;
-            $output .= $lf . $i . ". " . $qe->gname;
-            $lf = "<br>";
-        }
-    }
-
-    return $output;
-}
-
-/**
- * Same codelines in the header for slots_print, slots_delete, slots_add, slots_eval.
- *
- * @return array
- * @throws coding_exception
- * @throws moodle_exception
- * @throws require_login_exception
- */
 function labdefence_slotpages_header() {
     global $PAGE;
 
@@ -4574,64 +4305,7 @@ function labdefence_get_participants_tableheadercell($params, $column, $columnhe
  * @return object $out html output of status bar
  */
 function labdefence_appointmentsstatus_bar($labdefence) {
-    global $DB;
-
-    $cm = get_coursemodule_from_instance('labdefence', $labdefence->id, $labdefence->course, false, MUST_EXIST);
-    $context = context_module::instance($cm->id, MUST_EXIST);
-
-    $a = new stdClass();
-    $min = $labdefence->userslotsmin;
-    $tooless = 0;
-    if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
-        $params = array('groupingid' => $cm->groupingid);
-        $query = 'SELECT {groups}.id FROM {groups}
-                INNER JOIN {groupings_groups} ON {groups}.id = {groupings_groups}.groupid
-                WHERE {groupings_groups}.groupingid = :groupingid';
-        $groups = $DB->get_records_sql($query, $params);
-        foreach ($groups as $group) {
-            if (!get_enrolled_users($context, 'mod/labdefence:register', $group->id, 'u.id', null, 0, 0, true)) {
-                continue;
-            }
-            $apps = labdefence_get_all_group_appointments($labdefence, $group->id);
-            $diff = $min - count($apps);
-            $tooless += $diff > 0 ? $diff : 0;
-        }
-        $a->tooless = $tooless;
-    } else {
-        $students = get_enrolled_users($context, 'mod/labdefence:register', 0, 'u.id', null, 0, 0, true);
-        $info = new \core_availability\info_module(cm_info::create($cm));
-        $filtered = $info->filter_user_list($students);
-        $studentids = array_keys($filtered);
-        $havebookings = $DB->get_fieldset_sql('SELECT DISTINCT sa.userid
-        FROM {labdefence_slot_appointments} sa INNER JOIN {labdefence_slots} s ON sa.slotid = s.id
-        WHERE s.labdefenceid = :labdefenceid', ['labdefenceid' => $labdefence->id]
-        );
-        $studentids = array_merge($studentids, $havebookings);
-        foreach ($studentids as $studentid) {
-            $apps = labdefence_get_all_user_appointments($labdefence, $studentid);
-            $diff = $min - count($apps);
-            $tooless += $diff > 0 ? $diff : 0;
-        }
-        $a->tooless = $tooless;
-    }
-
-    list ($slotscount, $places) = labdefence_get_freeplaces($labdefence);
-
-    $a->slots = $slotscount;
-    $a->places = $places;
-    if ($a->places == 1) {
-        $msg = get_string('infobox_appointmentsstatus_sg', 'mod_labdefence', $a);
-    } else {
-        $msg = get_string('infobox_appointmentsstatus_pl', 'mod_labdefence', $a);
-    }
-    if ($places >= $tooless) {
-        $output = labdefence_get_icon_msg('enoughplaces', $msg);
-    } else {
-        $output = labdefence_get_icon_msg('notenoughplaces', $msg);
-    }
-
-    return $output;
-
+    return '';
 }
 
 function labdefence_get_freeplaces($labdefence, $allowexpiredslotsassignment = false) {
@@ -4661,21 +4335,6 @@ function labdefence_get_freeplaces($labdefence, $allowexpiredslotsassignment = f
 }
 
 function labdefence_bookingnotpossible($groupmode, $labdefence, $entryid, $allowexpiredslotsassignment = false) {
-
-    if ($groupmode) {
-        $booked = labdefence_count_bookedslots($labdefence->id, null, $entryid);
-    } else {
-        $booked = labdefence_count_bookedslots($labdefence->id, $entryid, null);
-    }
-    $maxnotreached = labdefence_multiplebookings_status($booked, $labdefence) != LABDEFENCE_USERSLOTS_MAX_REACHED;
     list (, $places) = labdefence_get_freeplaces($labdefence, $allowexpiredslotsassignment);
-
-    // In the staff Assignment view an already booked user/group may be moved to
-    // a different free slot. Do not disable Assign merely because the activity
-    // booking cap is already reached by the booking that is about to be moved.
-    if ($booked > 0) {
-        return !$places;
-    }
-
-    return !$maxnotreached || !$places;
+    return !$places;
 }

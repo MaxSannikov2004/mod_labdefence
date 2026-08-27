@@ -38,8 +38,7 @@ if ($mform->is_cancelled()) {
     redirect($redirecturl);
 } else if ($data = $mform->get_data()) {
     require_sesskey();
-    $schedulelock = !empty($labdefence->labdefencemode)
-        ? labdefence_acquire_schedule_mutation_lock((int)$labdefence->id) : null;
+    $schedulelock = labdefence_acquire_schedule_mutation_lock((int)$labdefence->id);
     try {
         labdefence_reschedule_slot((int)$slotid, (int)$data->starttime, (int)$data->duration,
             (int)$labdefence->id, (int)$cm->id);

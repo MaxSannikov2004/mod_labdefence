@@ -67,24 +67,16 @@ class labdefence_schedule_form extends moodleform {
             $custom['trainers'], ['multiple' => true]);
         $mform->addRule('trainerids', null, 'required', null, 'server');
         $mform->addElement('static', 'trainerhelp', '', get_string('scheduleguidedtrainerhint', 'labdefence'));
-        if (!empty($custom['labdefencemode'])) {
-            // Lab Defence uses concrete teacher lanes. Keep the backend field for the
-            // proven preview contract, but do not expose the legacy pooled mode.
-            $mform->addElement('hidden', 'parallelmode', 'pertrainer');
-            $mform->setType('parallelmode', PARAM_ALPHA);
-        } else {
-            $mform->addElement('select', 'parallelmode', get_string('scheduleparallelmode', 'labdefence'), [
-                'pertrainer' => get_string('scheduleparallelpertrainer', 'labdefence'),
-                'pooled' => get_string('scheduleparallelpooled', 'labdefence'),
-            ]);
-            $mform->setDefault('parallelmode', 'pertrainer');
-        }
+        // Lab Defence always uses concrete mentor lanes.
+        $mform->addElement('hidden', 'parallelmode', 'pertrainer');
+        $mform->setType('parallelmode', PARAM_ALPHA);
+
 
         $mform->addElement('text', 'maxparticipants', get_string('schedulecapacity', 'labdefence'));
         $mform->setType('maxparticipants', PARAM_INT);
         $mform->setDefault('maxparticipants', 1);
 
-        $hasmeetingchoice = empty($custom['labdefencemode']) || count((array)$custom['resources']) > 1;
+        $hasmeetingchoice = count((array)$custom['resources']) > 1;
         if ($hasmeetingchoice) {
             $mform->addElement('header', 'meetingheader', get_string('schedulemeetingsettings', 'labdefence'));
             $mform->setExpanded('meetingheader', true);
@@ -93,20 +85,11 @@ class labdefence_schedule_form extends moodleform {
             $mform->setType('meetingresourceid', PARAM_INT);
             $mform->addElement('text', 'location', get_string('schedulemanualroom', 'labdefence'));
             $mform->setType('location', PARAM_TEXT);
-            if (empty($custom['labdefencemode'])) {
-                $mform->addElement('text', 'locationlink', get_string('locationlink', 'labdefence'));
-                $mform->setType('locationlink', PARAM_URL);
-            } else {
-                // Lab Defence online locations must be reusable KonturTalk resources.
-                // Keep a hidden empty compatibility field for the existing payload contract.
-                $mform->addElement('hidden', 'locationlink', '');
-                $mform->setType('locationlink', PARAM_URL);
-                $mform->addElement('static', 'lablocationpolicy', '', get_string('schedulelablocationpolicy', 'labdefence'));
-            }
+            // Direct online URLs are intentionally forbidden; use a reusable online resource.
+            $mform->addElement('hidden', 'locationlink', '');
+            $mform->setType('locationlink', PARAM_URL);
+            $mform->addElement('static', 'lablocationpolicy', '', get_string('schedulelablocationpolicy', 'labdefence'));
         } else {
-            // When no reusable room/KonturTalk resource is configured, there is no
-            // meaningful choice to make. Keep the backend contract, but do not show a
-            // redundant "Where" step containing only "Automatic".
             $mform->addElement('hidden', 'meetingresourceid', 0);
             $mform->setType('meetingresourceid', PARAM_INT);
             $mform->addElement('hidden', 'location', '');

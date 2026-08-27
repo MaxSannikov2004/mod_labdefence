@@ -43,12 +43,9 @@ class slot_repository {
             $where .= ' AND (EXISTS (SELECT 1 FROM {labdefence_slot_trainer} st'
                 . ' WHERE st.slotid = s.id AND st.trainerid = :trainerid)'
                 . ' OR EXISTS (SELECT 1 FROM {labdefence_slot_appointments} a'
-                . ' WHERE a.slotid = s.id AND a.teacherapplicantid = :appointmenttrainerid)'
-                . ' OR EXISTS (SELECT 1 FROM {labdefence_slot_queues} q'
-                . ' WHERE q.slotid = s.id AND q.teacherapplicantid = :queuetrainerid)';
+                . ' WHERE a.slotid = s.id AND a.teacherapplicantid = :appointmenttrainerid)';
             $params['trainerid'] = $trainerid;
             $params['appointmenttrainerid'] = $trainerid;
-            $params['queuetrainerid'] = $trainerid;
             $columns = $DB->get_columns('labdefence_slots');
             if (!empty($columns['teacherid'])) {
                 $where .= ' OR s.teacherid = :legacytrainerid';
@@ -113,25 +110,6 @@ class slot_repository {
             $params
         );
         foreach ($rows as $row) {
-            $slotid = (int)$row->slotid;
-            $trainerid = (int)$row->teacherapplicantid;
-            if ($trainerid > 0) {
-                $result[$slotid][] = $trainerid;
-            }
-        }
-
-        // A queued selected mentor is not yet a confirmed appointment, but the queue intent
-        // can be promoted later while preserving teacherapplicantid. Reserve that trainer for
-        // collision purposes so schedule generation cannot create a future double assignment.
-        [$queueinsql, $queueparams] = $DB->get_in_or_equal($slotids, SQL_PARAMS_NAMED, 'busyqsid');
-        $queuerows = $DB->get_records_sql(
-            "SELECT MIN(q.id) AS id, q.slotid, q.teacherapplicantid
-               FROM {labdefence_slot_queues} q
-              WHERE q.slotid {$queueinsql} AND q.teacherapplicantid IS NOT NULL
-           GROUP BY q.slotid, q.teacherapplicantid",
-            $queueparams
-        );
-        foreach ($queuerows as $row) {
             $slotid = (int)$row->slotid;
             $trainerid = (int)$row->teacherapplicantid;
             if ($trainerid > 0) {

@@ -49,8 +49,7 @@ if (isset($SESSION->labdefence_new_instance)) {
     if ($params['mode'] == LABDEFENCE_TAB_APPOINTMENTS_VIEW &&
             ("".$SESSION->labdefence_new_instance == "".$instance->labdefence->id)) {
         $SESSION->labdefence_new_instance = null;
-        if (!empty($instance->labdefence->labdefencemode)
-                && has_capability('mod/labdefence:manageschedule', $instance->context)) {
+        if (has_capability('mod/labdefence:manageschedule', $instance->context)) {
             $redirecturl = new moodle_url('/mod/labdefence/schedule.php', array('id' => $params['id'], 'view' => 'builder'));
         } else {
             $redirecturl = new moodle_url('/mod/labdefence/slots_add.php', array('id' => $params['id']));
@@ -67,9 +66,7 @@ $PAGE->set_heading($instance->course->fullname);
 $PAGE->set_activity_record($instance->labdefence);
 
 $params['limitedwidth'] = labdefence_get_limitedwidth();
-$params['labdefencemode'] = !empty($instance->labdefence->labdefencemode);
-$islabdefence = !empty($instance->labdefence->labdefencemode);
-$islabstaff = $islabdefence && ($canviewall || $canviewmy
+$islabstaff = ($canviewall || $canviewmy
     || has_capability('mod/labdefence:evalslots', $instance->context));
 if ($islabstaff && $params['mode'] === LABDEFENCE_TAB_APPOINTMENTS_VIEW) {
     $PAGE->add_body_class('labdefence-labdefence-wide-page');

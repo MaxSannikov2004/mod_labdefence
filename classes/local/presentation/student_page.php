@@ -67,7 +67,7 @@ class student_page {
             $readiness = lab_report_readiness_service::check($labdefence, $lab, $groupid ? null : $userid, $groupid ?: null);
 
             if ($active) {
-                $state = $active['kind'] === 'queue' ? 'queued' : 'active';
+                $state = 'active';
             } else if ($completed) {
                 $state = 'completed';
             } else if (empty($lab->enabled)) {
@@ -85,7 +85,7 @@ class student_page {
                     $firstavailable = $labid;
                 }
             }
-            $selectable = in_array($state, ['available', 'active', 'queued'], true);
+            $selectable = in_array($state, ['available', 'active'], true);
             $labs[] = [
                 'id' => $labid,
                 'shortname' => format_string($lab->shortname),
@@ -217,7 +217,7 @@ class student_page {
         ];
     }
 
-    /** Return all active logical appointments and queues for the current subject. */
+    /** Return all active logical appointments for the current subject. */
     private static function active_bookings(\stdClass $labdefence, int $userid, int $groupid): array {
         global $DB;
 
@@ -257,47 +257,9 @@ class student_page {
                 'action' => 'unregister',
                 'canceltext' => get_string('unregister', 'labdefence'),
                 'isappointment' => true,
-                'isqueue' => false,
             ];
         }
 
-        $queuesubjectsql = $groupid ? 'q.groupid = :qsubjectid' : 'q.userid = :qsubjectid';
-        $qrows = $DB->get_records_sql(
-            "SELECT q.id, q.slotid, q.labitemid, q.teacherapplicantid,
-                    s.starttime, s.duration, s.location, s.teachervisible, li.name AS labname
-               FROM {labdefence_slot_queues} q
-               JOIN {labdefence_slots} s ON s.id = q.slotid
-          LEFT JOIN {labdefence_labitems} li ON li.id = q.labitemid
-              WHERE s.labdefenceid = :qlabdefenceid AND {$queuesubjectsql}
-           ORDER BY s.starttime ASC, q.id ASC",
-            ['qlabdefenceid' => (int)$labdefence->id, 'qsubjectid' => $groupid ?: $userid]
-        );
-        $seen = [];
-        foreach ($qrows as $row) {
-            $key = 'q:' . (int)$row->slotid . ':' . (int)$row->labitemid . ':' . ($groupid ?: (int)$row->id);
-            if ($groupid && isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
-            $result[] = [
-                'kind' => 'queue',
-                'queueid' => (int)$row->id,
-                'slotid' => (int)$row->slotid,
-                'labitemid' => (int)$row->labitemid,
-                'labname' => format_string((string)($row->labname ?? '')),
-                'when' => self::when_label((int)$row->starttime, (int)$row->duration),
-                'sorttime' => (int)$row->starttime,
-                'teacher' => !empty($row->teachervisible)
-                    ? self::teacher_name((int)$row->teacherapplicantid, (int)$row->slotid) : '',
-                'location' => trim((string)$row->location),
-                'meetingurl' => '',
-                'statuslabel' => get_string('labstudentqueued', 'labdefence'),
-                'action' => 'unqueue',
-                'canceltext' => get_string('unqueue', 'labdefence'),
-                'isappointment' => false,
-                'isqueue' => true,
-            ];
-        }
         usort($result, static function(array $a, array $b): int {
             return ($a['sorttime'] <=> $b['sorttime']) ?: (($a['labitemid'] ?? 0) <=> ($b['labitemid'] ?? 0));
         });
@@ -745,7 +707,7 @@ class student_page {
         if ($state === 'completed') {
             return 'completed';
         }
-        if ($state === 'active' || $state === 'queued') {
+        if ($state === 'active') {
             return 'active';
         }
         if ($state === 'available') {

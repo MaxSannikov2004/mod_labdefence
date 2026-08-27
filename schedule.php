@@ -294,7 +294,6 @@ if ($view === 'builder') {
         'trainers' => $trainers,
         'resources' => $resources,
         'defaultvisibility' => isset($labdefence->visibility) ? (int)$labdefence->visibility : 2,
-        'labdefencemode' => !empty($labdefence->labdefencemode),
         'previewid' => $submittedpreviewid,
         'previewhash' => $submittedpreviewhash,
         'previewready' => $submittedpreviewid !== '' && $submittedpreviewhash !== '',

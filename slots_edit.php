@@ -78,8 +78,7 @@ $mform = new labdefence_edit_slots_form(
 if ($mform->is_cancelled()) {
     redirect($redirecturl);
 } else if ($data = $mform->get_data()) {
-    $schedulelock = !empty($labdefence->labdefencemode)
-        ? labdefence_acquire_schedule_mutation_lock((int)$labdefence->id) : null;
+    $schedulelock = labdefence_acquire_schedule_mutation_lock((int)$labdefence->id);
     try {
         $slotids = labdefence_update_slot($data);
     } finally {

@@ -13,7 +13,7 @@ defined('MOODLE_INTERNAL') || die();
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class status_resolver {
-    public static function resolve(\stdClass $slot, array $appointments, int $queuecount = 0): string {
+    public static function resolve(\stdClass $slot, array $appointments): string {
         $now = time();
         if (!$appointments) {
             if ((int)$slot->starttime < $now) {
@@ -22,7 +22,7 @@ class status_resolver {
             if (empty($slot->visible)) {
                 return 'closed';
             }
-            return $queuecount > 0 ? 'queued' : 'free';
+            return 'free';
         }
         $haspending = false;
         $hasgraded = false;

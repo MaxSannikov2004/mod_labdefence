@@ -52,27 +52,15 @@ class coordinator_defences {
                        GROUP BY s.id, s.starttime, s.duration, a.labitemid, a.labvariantid, a.teacherapplicantid,
                                 a.groupid, CASE WHEN a.groupid = 0 THEN a.userid ELSE 0 END,
                                 a.attended, a.grade, a.feedback, s.location, s.locationlink";
-        $queues = "SELECT CONCAT('q-', MIN(q.id)) AS rowkey,
-                          MIN(q.id) AS sourceid, 'queue' AS kind, s.id AS slotid,
-                          s.starttime, s.duration, q.labitemid, q.labvariantid,
-                          COALESCE(q.teacherapplicantid, 0) AS teacherid,
-                          q.groupid, CASE WHEN q.groupid = 0 THEN q.userid ELSE 0 END AS userid,
-                          NULL AS attended, NULL AS grade, NULL AS feedback, s.location, NULL AS locationlink
-                     FROM {labdefence_slot_queues} q
-                     JOIN {labdefence_slots} s ON s.id = q.slotid
-                    WHERE s.labdefenceid = :labdefenceidq
-                 GROUP BY s.id, s.starttime, s.duration, q.labitemid, q.labvariantid, q.teacherapplicantid,
-                          q.groupid, CASE WHEN q.groupid = 0 THEN q.userid ELSE 0 END,
-                          s.location";
 
-        $base = " FROM (($appointments) UNION ALL ($queues)) x
+        $base = " FROM ($appointments) x
              LEFT JOIN {labdefence_labitems} li ON li.id = x.labitemid
              LEFT JOIN {user} participant ON participant.id = x.userid
              LEFT JOIN {groups} grp ON grp.id = x.groupid
              LEFT JOIN {user} teacher ON teacher.id = x.teacherid
                  WHERE 1 = 1";
         $where = '';
-        $params = ['labdefenceida' => (int)$labdefence->id, 'labdefenceidq' => (int)$labdefence->id];
+        $params = ['labdefenceida' => (int)$labdefence->id];
 
         $tz = \core_date::get_user_timezone_object();
 
@@ -83,7 +71,6 @@ class coordinator_defences {
         $summarywhere = ' AND x.starttime >= :summarystart AND x.starttime < :summaryend';
         $summaryparams = [
             'labdefenceida' => (int)$labdefence->id,
-            'labdefenceidq' => (int)$labdefence->id,
             'summarystart' => $summarystart,
             'summaryend' => $summaryend,
         ];
@@ -128,8 +115,6 @@ class coordinator_defences {
         }
         if ($status === 'booked') {
             $where .= " AND x.kind = 'appointment' AND x.attended IS NULL";
-        } else if ($status === 'queue') {
-            $where .= " AND x.kind = 'queue'";
         } else if ($status === 'completed') {
             $where .= " AND x.kind = 'appointment' AND x.attended = 1";
         } else if ($status === 'noshow') {
@@ -176,10 +161,7 @@ class coordinator_defences {
 
         $items = [];
         foreach ($rows as $row) {
-            $isqueue = $row->kind === 'queue';
-            if ($isqueue) {
-                $statuskey = 'queue';
-            } else if ($row->attended === null) {
+            if ($row->attended === null) {
                 $statuskey = 'booked';
             } else if ((int)$row->attended === 0) {
                 $statuskey = 'noshow';
@@ -198,14 +180,13 @@ class coordinator_defences {
             }
             $statusclass = [
                 'booked' => 'info',
-                'queue' => 'warning',
                 'completed' => 'success',
                 'noshow' => 'caution',
             ][$statuskey] ?? 'neutral';
             $labclass = 'lab-' . (((max(1, (int)$row->labitemid) - 1) % 6) + 1);
             $meetingurl = trim((string)($row->locationlink ?? ''));
             $grademax = $row->labgrademax === null ? null : (float)$row->labgrademax;
-            $rowcangrade = $cangrade && !$isqueue && $grademax !== null;
+            $rowcangrade = $cangrade && $grademax !== null;
             $displaygrade = $row->grade === null ? '—' : format_float((float)$row->grade, 2, true, true);
             $grademaxdisplay = $grademax === null ? '' : rtrim(rtrim(number_format($grademax, 5, '.', ''), '0'), '.');
             $gradeactionlabel = $row->grade === null ? get_string('scheduleevaluate', 'labdefence')
@@ -215,7 +196,7 @@ class coordinator_defences {
                 'variantname' => '', 'currentvariantlabel' => '', 'hascurrentvariantchange' => false,
                 'reporturl' => '', 'hasreporturl' => false,
             ];
-            if (!$isqueue && !empty($row->labitemid)) {
+            if (!empty($row->labitemid)) {
                 $labrecord = (object)[
                     'id' => (int)$row->labitemid,
                     'assignmentcmid' => !empty($row->assignmentcmid) ? (int)$row->assignmentcmid : null,
@@ -230,7 +211,7 @@ class coordinator_defences {
                 );
             }
             $items[] = [
-                'appointmentid' => $isqueue ? 0 : (int)$row->sourceid,
+                'appointmentid' => (int)$row->sourceid,
                 'date' => userdate((int)$row->starttime, '%d.%m.%Y'),
                 'time' => userdate((int)$row->starttime, '%H:%M') . '–' . userdate((int)$row->starttime + (int)$row->duration, '%H:%M'),
                 'teacher' => $teacher,

@@ -52,10 +52,8 @@ if (!is_null($slot)) {
 
 if ($slots) {
     $slots = labdefence_assert_owned_slots_or_fail($slots, (int)$labdefence->id);
-    if (labdefence_labdefence_enabled($labdefence)) {
-        foreach ($slots as $evaluationslotid) {
-            labdefence_assert_evaluation_slot_access($labdefence, (int)$evaluationslotid, $context);
-        }
+    foreach ($slots as $evaluationslotid) {
+        labdefence_assert_evaluation_slot_access($labdefence, (int)$evaluationslotid, $context);
     }
 }
 
@@ -90,7 +88,7 @@ if ($data = $mform->get_data()) {
 
     $redirecturl->param('slots', implode(',', array_values($slotids)));
     $newurl = $redirecturl->out();
-    if (labdefence_labdefence_enabled($labdefence) && !empty($data->saveandnext) && $slotids) {
+    if (!empty($data->saveandnext) && $slotids) {
         $next = \mod_labdefence\local\evaluation_stream::find_next_after_ids(
             $labdefence,
             array_keys((array)$data->apps),

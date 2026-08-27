@@ -42,10 +42,6 @@ class bulk_slot_service {
                     $slotparams) as $slotid) {
                 $occupiedids[(int)$slotid] = true;
             }
-            foreach ($DB->get_fieldset_select('labdefence_slot_queues', 'DISTINCT slotid', "slotid {$slotinsql}",
-                    $slotparams) as $slotid) {
-                $occupiedids[(int)$slotid] = true;
-            }
         }
         $free = [];
         $occupied = [];
@@ -78,14 +74,13 @@ class bulk_slot_service {
             foreach ($partition['free'] as $slotid) {
                 // Use the booking engine's slot-row lock, not only the schedule Lock API.
                 // A registration request takes this same row lock before inserting an
-                // appointment/queue row, so the occupancy check and mutation are atomic
+                // appointment row, so the occupancy check and mutation are atomic
                 // with respect to concurrent student bookings.
                 $transaction = $DB->start_delegated_transaction();
                 try {
                     $lockedslot = labdefence_lock_slot_for_booking((int)$slotid, (int)$labdefence->id);
                     $occupiednow = (int)$lockedslot->starttime <= time()
-                        || $DB->record_exists('labdefence_slot_appointments', ['slotid' => (int)$slotid])
-                        || $DB->record_exists('labdefence_slot_queues', ['slotid' => (int)$slotid]);
+                        || $DB->record_exists('labdefence_slot_appointments', ['slotid' => (int)$slotid]);
                     if ($occupiednow) {
                         $partition['occupied'][] = (int)$slotid;
                         $transaction->allow_commit();
@@ -172,8 +167,7 @@ class bulk_slot_service {
                 try {
                     $lockedslot = labdefence_lock_slot_for_booking((int)$slotid, (int)$labdefence->id);
                     $occupiednow = (int)$lockedslot->starttime <= time()
-                        || $DB->record_exists('labdefence_slot_appointments', ['slotid' => (int)$slotid])
-                        || $DB->record_exists('labdefence_slot_queues', ['slotid' => (int)$slotid]);
+                        || $DB->record_exists('labdefence_slot_appointments', ['slotid' => (int)$slotid]);
                     if ($occupiednow) {
                         $partition['occupied'][] = (int)$slotid;
                         $transaction->allow_commit();

@@ -108,7 +108,6 @@ foreach ($labdefences as $labdefence) {
     $row[] = format_module_intro('labdefence', $labdefence, $cm->id);
     if (has_capability('mod/labdefence:viewregistrations', $context)) {
         $a = labdefence_get_counters($labdefence, $cm);
-        $a->slotsmin = $labdefence->userslotsmin;
         if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
             $reg = get_string('mymoodle_registered_group_short', 'labdefence', $a);
             $att = get_string('mymoodle_attended_group_short', 'labdefence', $a);

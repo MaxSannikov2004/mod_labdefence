@@ -88,8 +88,6 @@ class labdefence_slot {
     private $slot;
     private $labdefence;
     private $apps;
-    private $queue;
-    private $queuegroup;
 
     public function __construct($slot, $lazy = true, $labdefence = null) {
         global $DB;
@@ -119,10 +117,6 @@ class labdefence_slot {
         if (!$lazy) {
             $this->load_labdefence();
             $this->load_appointments();
-            if ($this->labdefence->queue) {
-                $this->load_queue();
-                $this->load_queue_group();
-            }
         }
         if ($labdefence) {
             $this->labdefence = $labdefence;
@@ -219,7 +213,7 @@ class labdefence_slot {
         }
 
         // Keep the read-side availability check on the exact same group resolver
-        // as registration, queueing and re-registration. The former
+        // as registration and re-registration. The former
         // groups_get_user_groups() map check could report a valid member of the
         // selected Moodle grouping as unavailable, leaving a physically free
         // (0/1) slot marked "busy" in Grid.
@@ -235,102 +229,6 @@ class labdefence_slot {
     }
 
 
-    /**
-     * Waiting list
-     * Returns the position of a given user in this slot's queue starting at 1.
-     * Returns 0 if the user is not in the queue.
-     *
-     * @param int $userid The ID of the user.
-     */
-    public function is_user_in_queue($userid) {
-        $result = 0;
-        $this->queue = null;
-        $this->load_labdefence();
-        // The labdefence should exists. Otherwise we are in a pathological state.
-        if ($this->labdefence->queue) {
-            $this->load_queue();
-            // The queue might be empty though.
-            if ($this->queue) {
-                $position = 0;
-                foreach ($this->queue as $entry) {
-                    $position++;
-                    if ($entry->userid == $userid) {
-                        $result = $position;
-                        break;
-                    }
-                }
-            }
-        }
-        return $result;
-    }
-
-    /**
-     * Waiting list
-     *  Returns the position of a given group in this slot's queue starting at 1.
-     *  Returns 0 if the group is not in the queue.
-     *
-     * @param  Int $groupid The ID of the group.
-     * @return Int the group's position in queue
-     */
-    public function is_group_in_queue($groupid = 0) {
-        $result = 0;
-        $position = 0;
-
-        if ($groupid == 0) {
-            $group = labdefence_fetch_my_group();
-            $groupid = $group ? $group->id : 0;
-        }
-
-        $this->load_labdefence();
-        // The labdefence should exists. Otherwise we are in a pathological state.
-        if ($this->labdefence->queue) {
-            $this->load_queue_group();
-            // The queue might be empty though.
-            if ($this->queuegroup) {
-                foreach ($this->queuegroup as $entry) {
-                    $position++;
-                    if ($entry->groupid == $groupid) {
-                        $result = $position;
-                        break;
-                    }
-                }
-            }
-        }
-        return $result;
-    }
-
-    /**
-     * Waiting list
-     *  Returns the next entry of the waiting queue for this slot if the queue is not empty,
-     *  null otherwise.
-     *
-     * @return Ambigous <NULL, mixed>
-     */
-    public function get_next_in_queue() {
-        $result = null;
-        $this->load_labdefence();
-
-        if ($this->labdefence->queue) {
-            $this->load_queue();
-            if ($this->queue) {
-                $result = array_shift($this->queue);
-            }
-        }
-        return $result;
-    }
-
-    public function get_next_in_queue_group() {
-        $result = null;
-        $this->load_labdefence();
-
-        if ($this->labdefence->queue) {
-            $this->load_queue_group();
-            if ($this->queuegroup) {
-                $result = array_shift($this->queuegroup);
-            }
-        }
-        return $result;
-    }
 
     private function load_labdefence() {
         global $DB;
@@ -343,32 +241,6 @@ class labdefence_slot {
         global $DB;
         if (!$this->apps) {
             $this->apps = $DB->get_records('labdefence_slot_appointments', array('slotid' => $this->slot->id));
-        }
-    }
-
-    private function load_queue() {
-        global $DB;
-        if (!$this->queue) {
-            $this->queue = $DB->get_records('labdefence_slot_queues', array('slotid' => $this->slot->id), 'id ASC');
-        }
-    }
-
-    private function load_queue_group() {
-        global $DB;
-        if (!$this->queuegroup) {
-            // Use the first queue row for each group. q.* retains
-            // teacherapplicantid for the later promotion into the slot.
-            $sql = "SELECT q.*
-                      FROM {labdefence_slot_queues} q
-                      JOIN (
-                          SELECT groupid, MIN(id) AS firstid
-                            FROM {labdefence_slot_queues}
-                           WHERE slotid = :slotid
-                        GROUP BY groupid
-                      ) firstq ON firstq.firstid = q.id
-                  ORDER BY q.id ASC";
-            $paramssql = array('slotid' => $this->slot->id);
-            $this->queuegroup = $DB->get_records_sql($sql, $paramssql);
         }
     }
 

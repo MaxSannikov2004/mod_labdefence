@@ -193,7 +193,6 @@ class labitem_manager {
             $labdefence = $DB->get_record('labdefence', ['id' => $labdefenceid], '*', MUST_EXIST);
             $labitem = self::get($labdefenceid, $labitemid);
             if ($DB->record_exists('labdefence_slot_appointments', ['labitemid' => $labitemid]) ||
-                    $DB->record_exists('labdefence_slot_queues', ['labitemid' => $labitemid]) ||
                     self::grade_item_has_values($labdefence, $labitem)) {
                 $labitem->enabled = 0;
                 $labitem->timemodified = time();

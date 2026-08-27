@@ -101,39 +101,12 @@ class schedule_query {
             ];
         }
 
-        $queues = [];
-        $queueparams = $params;
-        $queuewhere = "q.slotid {$insql}";
-        if ($trainerfilter > 0) {
-            $queuewhere .= ' AND (q.teacherapplicantid = :queuefilter'
-                . ' OR ((q.teacherapplicantid IS NULL OR q.teacherapplicantid = 0)'
-                . ' AND EXISTS (SELECT 1 FROM {labdefence_slot_trainer} qst'
-                . ' WHERE qst.slotid = q.slotid AND qst.trainerid = :queuepersistentfilter)))';
-            $queueparams['queuefilter'] = $trainerfilter;
-            $queueparams['queuepersistentfilter'] = $trainerfilter;
-        }
-        $queuerows = $DB->get_records_sql(
-            "SELECT q.id, q.slotid, q.teacherapplicantid
-               FROM {labdefence_slot_queues} q
-              WHERE {$queuewhere}",
-            $queueparams
-        );
-        foreach ($queuerows as $row) {
-            $queues[(int)$row->slotid] = ($queues[(int)$row->slotid] ?? 0) + 1;
-        }
-
         // Selected mentors are operational lanes even when they are not persistent
         // labdefence_slot_trainer rows. Merge only ids visible through the already
-        // lane-filtered appointment/queue queries above.
+        // lane-filtered appointment query above.
         $selectedbyslot = [];
         $selectedids = [];
         foreach ($appointmentrows as $row) {
-            if (!empty($row->teacherapplicantid)) {
-                $selectedbyslot[(int)$row->slotid][(int)$row->teacherapplicantid] = true;
-                $selectedids[(int)$row->teacherapplicantid] = true;
-            }
-        }
-        foreach ($queuerows as $row) {
             if (!empty($row->teacherapplicantid)) {
                 $selectedbyslot[(int)$row->slotid][(int)$row->teacherapplicantid] = true;
                 $selectedids[(int)$row->teacherapplicantid] = true;
@@ -171,8 +144,7 @@ class schedule_query {
                 'trainers' => $trainers[$sid] ?? [],
                 'persistenttrainercount' => (int)($persistenttrainercounts[$sid] ?? 0),
                 'appointments' => $slotapps,
-                'queuecount' => (int)($queues[$sid] ?? 0),
-                'status' => status_resolver::resolve($slot, $statusobjects, (int)($queues[$sid] ?? 0)),
+                'status' => status_resolver::resolve($slot, $statusobjects),
             ];
         }
         return $result;
@@ -202,12 +174,9 @@ class schedule_query {
             $where .= ' AND (EXISTS (SELECT 1 FROM {labdefence_slot_trainer} st'
                 . ' WHERE st.slotid = s.id AND st.trainerid = :trainerid)'
                 . ' OR EXISTS (SELECT 1 FROM {labdefence_slot_appointments} a'
-                . ' WHERE a.slotid = s.id AND a.teacherapplicantid = :agendappointmenttrainer)'
-                . ' OR EXISTS (SELECT 1 FROM {labdefence_slot_queues} q'
-                . ' WHERE q.slotid = s.id AND q.teacherapplicantid = :agendaqueuetrainer))';
+                . ' WHERE a.slotid = s.id AND a.teacherapplicantid = :agendappointmenttrainer))';
             $params['trainerid'] = $trainerfilter;
             $params['agendappointmenttrainer'] = $trainerfilter;
-            $params['agendaqueuetrainer'] = $trainerfilter;
         }
         $total = (int)$DB->count_records_sql("SELECT COUNT(1) FROM {labdefence_slots} s WHERE {$where}", $params);
         $ids = $DB->get_fieldset_sql(

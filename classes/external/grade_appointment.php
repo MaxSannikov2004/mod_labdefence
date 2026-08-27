@@ -31,9 +31,6 @@ class grade_appointment extends base {
         ));
         [$cm, $labdefence, $context] = self::resolve($params['cmid']);
         require_capability('mod/labdefence:evalslots', $context);
-        if (!labdefence_labdefence_enabled($labdefence)) {
-            throw new \moodle_exception('labdefencemodedisabled', 'labdefence');
-        }
         $appointment = $DB->get_record_sql(
             'SELECT a.*, s.labdefenceid
                FROM {labdefence_slot_appointments} a

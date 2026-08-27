@@ -52,11 +52,6 @@ class mod_labdefence_observer {
             }
             list($labdefenceselect, $params) = $DB->get_in_or_equal(array_keys($labdefences), SQL_PARAMS_NAMED);
 
-            // Handle queues.
-            foreach ($labdefences as $labdefence) {
-                labdefence_delete_user_from_any_queue($labdefence->id, $cp->userid);
-            }
-
             // Handle slots.
             if ($slots = $DB->get_records_select('labdefence_slots', 'labdefenceid ' . $labdefenceselect, $params)) {
                 list($slotselect, $slotparams) = $DB->get_in_or_equal(array_keys($slots), SQL_PARAMS_NAMED);
@@ -68,22 +63,7 @@ class mod_labdefence_observer {
                 foreach ($slotappointments as $slotappointment) {
                     $slot = $slots[$slotappointment->slotid];
                     $labdefence = $labdefences[$slot->labdefenceid];
-                    $success = labdefence_unregister_single_appointment($slot->id, $cp->userid, $labdefence);
-                    if ($success) {
-                        if ($labdefence->queue == '1') {
-                            if ($labdefence->isgrouplabdefence != LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
-                                $promotion = labdefence_promote_next_queue_entry((int)$slot->id);
-                                $next = $promotion['entry'];
-                                if ($promotion['status'] === 'booked' && $next) {
-                                    $booked = labdefence_count_bookedslots($labdefence->id, $next->userid, null);
-                                    if (labdefence_multiplebookings_status($booked, $labdefence->id)
-                                        == LABDEFENCE_USERSLOTS_MAX_REACHED) {
-                                        labdefence_delete_user_from_any_queue($labdefence->id, $next->userid, null);
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    labdefence_unregister_single_appointment($slot->id, $cp->userid, $labdefence);
                 }
             }
         }
@@ -148,21 +128,15 @@ class mod_labdefence_observer {
                         }
                         if (!$DB->get_field('labdefence_slot_appointments', 'id', ['slotid' => $groupapp->slotid,
                             'userid' => $userid])) {
-                            $labdefence = $DB->get_record('labdefence', ['id' => (int)$groupapp->labdefenceid],
-                                '*', MUST_EXIST);
-                            $labitemid = null;
-                            $labvariantid = null;
-                            if (labdefence_labdefence_enabled($labdefence)) {
-                                $canonicalrows = $DB->get_records('labdefence_slot_appointments', [
-                                    'slotid' => (int)$groupapp->slotid,
-                                    'groupid' => (int)$groupid,
-                                ]);
-                                $labitemid = labdefence_labdefence_consistent_labitemid($canonicalrows, true);
-                                $labvariantid = labdefence_labdefence_consistent_labvariantid($canonicalrows, false);
-                            }
+                            $canonicalrows = $DB->get_records('labdefence_slot_appointments', [
+                                'slotid' => (int)$groupapp->slotid,
+                                'groupid' => (int)$groupid,
+                            ]);
+                            $labitemid = labdefence_labdefence_consistent_labitemid($canonicalrows, true);
+                            $labvariantid = labdefence_labdefence_consistent_labvariantid($canonicalrows, false);
                             $appointmentadded = (bool)labdefence_register_single_appointment($groupapp->slotid, $userid,
                                 $groupapp->applicantid, $groupid, $groupapp->teacherapplicantid,
-                                false, null, $groupapp->labdefenceid, $entitylock, false, $labitemid, $labvariantid
+                                false, null, $groupapp->labdefenceid, $labitemid, $labvariantid
                             );
                         }
                         $transaction->allow_commit();

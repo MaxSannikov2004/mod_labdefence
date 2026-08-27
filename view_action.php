@@ -31,15 +31,11 @@ define('LABDEFENCE_ACTION_REGISTER', 'register');
 define('LABDEFENCE_ACTION_UNREGISTER', 'unregister');
 define('LABDEFENCE_ACTION_REREGISTER', 'reregister');
 define('LABDEFENCE_ACTION_COMMENT', 'comment');
-define('LABDEFENCE_ACTION_QUEUE', 'queue');
-define('LABDEFENCE_ACTION_UNQUEUE', 'unqueue');
 
 require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 require_once(dirname(__FILE__) . '/view_lib.php');
 require_once(dirname(__FILE__) . '/view_action_form_comment.php');
 require_once(dirname(__FILE__) . '/view_action_form_print.php');
-require_once($CFG->dirroot . '/mod/labdefence/classes/event/queue_added.php');
-require_once($CFG->dirroot . '/mod/labdefence/classes/event/queue_removed.php');
 
 list($cm, $course, $labdefence, $context) = labdefence_get_course_module_data();
 
@@ -155,8 +151,7 @@ if ($groupid && !labdefence_activity_group_representative_allowed((int)$labdefen
 
 // Early UX validation only. labdefence_register_appointment() repeats the
 // authoritative validation under the logical user/group lock.
-if (labdefence_labdefence_enabled($labdefence) &&
-        ($action === LABDEFENCE_ACTION_REGISTER || $action === LABDEFENCE_ACTION_QUEUE)) {
+if ($action === LABDEFENCE_ACTION_REGISTER) {
     if ($labitemid <= 0) {
         $SESSION->infoboxmessage = $OUTPUT->notification(get_string('labitemrequired', 'labdefence'), 'error');
         redirect($redirecturl);
@@ -182,7 +177,7 @@ switch($action) {
         }
         $taid = $mentor['mentorid'];
         $failure = null;
-        if ($success = labdefence_register_appointment($slot, $groupid, 0, false, $taid, false, false, null, null, $failure,
+        if ($success = labdefence_register_appointment($slot, $groupid, 0, false, $taid, false, null, null, $failure,
                 $labitemid ?: null)) {
             if (has_capability('mod/labdefence:comment', $context)) {
                 labdefence_update_appointment_comment($slot, $groupid, $comment);
@@ -199,42 +194,6 @@ switch($action) {
             );
             $event->trigger();
             // Outbound notifications were removed in R23.8.17.
-        } else { // No success.
-            $messagekey = labdefence_registration_failure_message_key($failure, (bool)$groupid);
-            $SESSION->infoboxmessage = $OUTPUT->notification(get_string($messagekey, 'labdefence'), 'error');
-        }
-        break;
-    case LABDEFENCE_ACTION_QUEUE:
-        require_capability('mod/labdefence:register', $context);
-        if (labdefence_labdefence_enabled($labdefence)) {
-            $SESSION->infoboxmessage = $OUTPUT->notification(
-                get_string('labqueuedisabled', 'labdefence'), 'error');
-            redirect($redirecturl);
-        }
-        $mentor = labdefence_resolve_slot_mentor($slotrecord, $cm, (int)$USER->id,
-            $teacherapplicantid ? (int)$teacherapplicantid : null, true);
-        if (!$mentor['ok']) {
-            $SESSION->infoboxmessage = $OUTPUT->notification(get_string($mentor['error'], 'labdefence'), 'error');
-            redirect($redirecturl);
-        }
-        $taid = $mentor['mentorid'];
-        $failure = null;
-        if ($success = labdefence_register_appointment($slot, $groupid, 0, false, $taid, false, false, null, null, $failure,
-                $labitemid ?: null)) {
-            if (has_capability('mod/labdefence:comment', $context)) {
-                labdefence_update_appointment_comment($slot, $groupid, $comment);
-            }
-            if ($groupid) {
-                $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_info_queued_group',
-                    'labdefence'), 'success');
-            } else {
-                $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_info_queued',
-                    'labdefence'), 'success');
-            }
-            $event = \mod_labdefence\event\queue_added::create(
-                array('objectid' => $PAGE->cm->id, 'context' => $PAGE->context)
-            );
-            $event->trigger();
         } else { // No success.
             $messagekey = labdefence_registration_failure_message_key($failure, (bool)$groupid);
             $SESSION->infoboxmessage = $OUTPUT->notification(get_string($messagekey, 'labdefence'), 'error');
@@ -258,25 +217,6 @@ switch($action) {
         } else { // No success.
             $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_error_unknown_unregister',
                 'labdefence'), 'error');
-        }
-        break;
-    case LABDEFENCE_ACTION_UNQUEUE:
-        require_capability('mod/labdefence:unregister', $context);
-        if ($success = labdefence_delete_from_queue($slot, $USER->id, $groupid)) {
-            if ($groupid) {
-                $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_info_unqueued_group',
-                    'labdefence'), 'success');
-            } else {
-                $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_info_unqueued',
-                    'labdefence'), 'success');
-            }
-            $event = \mod_labdefence\event\queue_removed::create(
-                array('objectid' => $PAGE->cm->id, 'context' => $PAGE->context)
-            );
-            $event->trigger();
-        } else { // No success.
-                $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_error_unknown_unqueue',
-                    'labdefence'), 'error');
         }
         break;
     case LABDEFENCE_ACTION_REREGISTER:
@@ -374,7 +314,6 @@ function labdefence_participants_action_allowed($action, $slot, $labdefence, $co
     $slotfull = $slotx->is_full();
     $notavailable = $instancedisabled || !$slotx->labdefence_groupmode_user_has_access() || $slotx->is_evaluated();
     if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
-        $alreadyinqueue = $slotx->is_group_in_queue();
         $group = labdefence_fetch_user_group($USER->id, $labdefence->id);
         if (!$group) {
             return false;
@@ -384,14 +323,12 @@ function labdefence_participants_action_allowed($action, $slot, $labdefence, $co
         $hasactiveappointment = $bookingpolicy['hasactiveappointment'];
         $dailylimitreached = labdefence_userslotsdailylimitreached($labdefence, 0, (int)$group->id);
     } else {
-        $alreadyinqueue = $slotx->is_user_in_queue($USER->id);
         $bookingpolicy = labdefence_subject_booking_policy($labdefence, (int)$USER->id, null);
         $lefttobook = $bookingpolicy['lefttobook'];
         $hasactiveappointment = $bookingpolicy['hasactiveappointment'];
         $dailylimitreached = labdefence_userslotsdailylimitreached($labdefence, (int)$USER->id, 0);
     }
     $hasactiveappointment = $hasactiveappointment ?? false;
-    $queueable = $labdefence->queue && !$alreadyinqueue && !$notavailable;
 
     // Allow saving a comment for an existing booking.
     if ($action === LABDEFENCE_ACTION_COMMENT) {
@@ -414,14 +351,7 @@ function labdefence_participants_action_allowed($action, $slot, $labdefence, $co
             $allowedaction = LABDEFENCE_ACTION_REREGISTER;
         }
     } else if ($slotfull) {
-        if ($queueable) {
-            $allowedaction = LABDEFENCE_ACTION_QUEUE;
-            $notavailable |= !$rightreg || $slotexpired || !$lefttobook;
-        }
-    }
-    if ($alreadyinqueue) {
-        $allowedaction = LABDEFENCE_ACTION_UNQUEUE;
-        $notavailable |= !$rightunreg || $slotexpired;
+        $notavailable = true;
     }
     return ($allowedaction == $action) && !$notavailable;
 }
