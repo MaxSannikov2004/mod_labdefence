@@ -65,13 +65,19 @@ if ($data = $form->get_data()) {
 echo $OUTPUT->header();
 echo html_writer::start_div('labdefence-labdefence labdefence-labdefence--coordinator labdefence-meetingresources-page');
 echo labdefence_labdefence_primary_nav((int)$cm->id, 'resources', $context);
-echo $OUTPUT->heading(format_string($labdefence->name) . ' — ' . get_string('meetingresources', 'labdefence'));
-echo html_writer::div(
-    html_writer::link(new moodle_url('/mod/labdefence/schedule.php', ['id' => $cmid, 'view' => 'builder']),
-        get_string('schedulebuilder', 'labdefence'), ['class' => 'labdefence-lab-button labdefence-lab-button--secondary']),
-    'labdefence-meetingresources-toolbar'
+echo html_writer::start_div('labdefence-admin-page-head');
+echo html_writer::start_div('labdefence-admin-page-head-copy');
+echo html_writer::tag('h2',
+    $OUTPUT->pix_icon('i/settings', '') . html_writer::span(get_string('meetingresources', 'labdefence')),
+    ['class' => 'labdefence-admin-page-title']);
+echo html_writer::div(get_string('meetingresourcespageintro', 'labdefence'), 'labdefence-admin-page-intro');
+echo html_writer::end_div();
+echo html_writer::link(
+    new moodle_url('/mod/labdefence/schedule.php', ['id' => $cmid, 'view' => 'builder']),
+    $OUTPUT->pix_icon('i/calendar', '') . s(get_string('schedulebuilder', 'labdefence')),
+    ['class' => 'labdefence-lab-button labdefence-lab-button--secondary labdefence-admin-page-action']
 );
-echo html_writer::div(get_string('meetingresourcepolicytwo', 'labdefence'), 'labdefence-lab-help mb-3');
+echo html_writer::end_div();
 
 $resources = meeting_resource_service::get_available($labdefence, (int)$USER->id, false);
 if ($resources) {
@@ -105,7 +111,8 @@ if ($resources) {
         if ($canedit) {
             $actions .= html_writer::link(new moodle_url('/mod/labdefence/meetingresources.php', [
                 'id' => $cmid, 'resourceid' => (int)$resource->id,
-            ]), get_string('meetingresourceedit', 'labdefence'), ['class' => 'labdefence-lab-link mr-3']);
+            ]), $OUTPUT->pix_icon('t/edit', '') . s(get_string('meetingresourceedit', 'labdefence')),
+                ['class' => 'labdefence-admin-action']);
             if (!empty($resource->enabled)) {
                 $disable = html_writer::start_tag('form', [
                     'method' => 'post', 'action' => (new moodle_url('/mod/labdefence/meetingresources.php'))->out(false),
@@ -121,8 +128,9 @@ if ($resources) {
                         'type' => 'hidden', 'name' => $fieldname, 'value' => $fieldvalue,
                     ]);
                 }
-                $disable .= html_writer::tag('button', s(get_string('meetingresourcedisable', 'labdefence')), [
-                    'type' => 'submit', 'class' => 'labdefence-lab-link labdefence-lab-link--danger',
+                $disable .= html_writer::tag('button',
+                    $OUTPUT->pix_icon('t/hide', '') . s(get_string('meetingresourcedisable', 'labdefence')), [
+                    'type' => 'submit', 'class' => 'labdefence-admin-action is-danger',
                 ]);
                 $disable .= html_writer::end_tag('form');
                 $actions .= $disable;
@@ -158,9 +166,12 @@ if ($legacy) {
     echo html_writer::end_div();
 }
 
-echo html_writer::start_div('labdefence-resource-editor');
-echo html_writer::tag('h2', $resourceid ? get_string('meetingresourceedit', 'labdefence')
-    : get_string('meetingresourceadd', 'labdefence'), ['class' => 'labdefence-lab-section-title']);
+echo html_writer::start_div('labdefence-resource-editor labdefence-admin-form-card');
+echo html_writer::tag('h3',
+    $OUTPUT->pix_icon($resourceid ? 't/edit' : 't/add', '')
+        . html_writer::span($resourceid ? get_string('meetingresourceedit', 'labdefence')
+            : get_string('meetingresourceadd', 'labdefence')),
+    ['class' => 'labdefence-admin-section-title']);
 $form->display();
 echo html_writer::end_div();
 echo html_writer::end_div();

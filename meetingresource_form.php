@@ -13,7 +13,6 @@ class labdefence_meetingresource_form extends moodleform {
         $mform->setType('id', PARAM_INT);
         $mform->addElement('hidden', 'resourceid', (int)($custom['resourceid'] ?? 0));
         $mform->setType('resourceid', PARAM_INT);
-        $mform->addElement('static', 'resourcehelp', '', get_string('meetingresourceformhint', 'labdefence'));
         $mform->addElement('text', 'name', get_string('meetingresourcename', 'labdefence'), [
             'placeholder' => get_string('meetingresourcenameplaceholder', 'labdefence'),
             'autocomplete' => 'off',

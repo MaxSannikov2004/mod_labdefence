@@ -113,8 +113,14 @@ if ($items) {
 echo $OUTPUT->header();
 echo html_writer::start_div('labdefence-labdefence labdefence-labdefence--coordinator labdefence-labitems-page');
 echo labdefence_labdefence_primary_nav((int)$cm->id, 'labs', $context);
-echo $OUTPUT->heading(get_string('labitems', 'labdefence'));
-echo $OUTPUT->notification(get_string('labmanagementintro', 'labdefence'), 'info');
+echo html_writer::start_div('labdefence-admin-page-head');
+echo html_writer::start_div('labdefence-admin-page-head-copy');
+echo html_writer::tag('h2',
+    $OUTPUT->pix_icon('i/grades', '') . html_writer::span(get_string('labitems', 'labdefence')),
+    ['class' => 'labdefence-admin-page-title']);
+echo html_writer::div(get_string('labitemspageintro', 'labdefence'), 'labdefence-admin-page-intro');
+echo html_writer::end_div();
+echo html_writer::end_div();
 
 if ($items) {
     $table = new html_table();
@@ -133,13 +139,17 @@ if ($items) {
     ];
     foreach ($items as $item) {
         $actions = [];
-        $actions[] = html_writer::link(new moodle_url($url, ['action' => 'edit', 'labitemid' => $item->id]),
-            get_string('edit'));
+        $actions[] = html_writer::link(
+            new moodle_url($url, ['action' => 'edit', 'labitemid' => $item->id]),
+            $OUTPUT->pix_icon('t/edit', '') . s(get_string('edit')),
+            ['class' => 'labdefence-admin-action']
+        );
         $toggleaction = $item->enabled ? 'disable' : 'enable';
         foreach ([
             [$toggleaction, get_string($item->enabled ? 'labdisable' : 'labenable', 'labdefence')],
             ['delete', get_string('labdelete', 'labdefence')],
         ] as [$postaction, $postlabel]) {
+            $posticon = $postaction === 'delete' ? 't/delete' : ($postaction === 'disable' ? 't/hide' : 't/show');
             $post = html_writer::start_tag('form', [
                 'method' => 'post',
                 'action' => $url->out(false),
@@ -155,8 +165,9 @@ if ($items) {
                     'type' => 'hidden', 'name' => $fieldname, 'value' => $fieldvalue,
                 ]);
             }
-            $post .= html_writer::tag('button', s($postlabel), [
-                'type' => 'submit', 'class' => 'btn btn-link p-0 align-baseline',
+            $post .= html_writer::tag('button', $OUTPUT->pix_icon($posticon, '') . s($postlabel), [
+                'type' => 'submit',
+                'class' => 'labdefence-admin-action' . ($postaction === 'delete' ? ' is-danger' : ''),
             ]);
             $post .= html_writer::end_tag('form');
             $actions[] = $post;
@@ -199,10 +210,15 @@ if ($items) {
             implode(' · ', $actions),
         ];
     }
-    echo html_writer::table($table);
+    echo html_writer::div(html_writer::table($table), 'labdefence-admin-card labdefence-admin-table-card');
 }
 
-echo $OUTPUT->heading($editing ? get_string('labedit', 'labdefence') : get_string('labadd', 'labdefence'), 3);
+echo html_writer::start_div('labdefence-admin-card labdefence-admin-form-card');
+echo html_writer::tag('h3',
+    $OUTPUT->pix_icon($editing ? 't/edit' : 't/add', '')
+        . html_writer::span($editing ? get_string('labedit', 'labdefence') : get_string('labadd', 'labdefence')),
+    ['class' => 'labdefence-admin-section-title']);
 $form->display();
+echo html_writer::end_div();
 echo html_writer::end_div();
 echo $OUTPUT->footer();
