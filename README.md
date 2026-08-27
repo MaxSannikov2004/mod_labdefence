@@ -1,10 +1,10 @@
 # Lab Defence / Защиты лабораторных
 
-**Moodle component:** `mod_labdefence`  
-**Directory:** `mod/labdefence` (Moodle 4.4–5.0) or `public/mod/labdefence` (Moodle 5.1–5.2 standard layout)  
-**Build:** R23.8.17 no-notifications cleanup / 2026082604  
-**Release:** Lab Defence 1.0-beta4  
-**Declared Moodle range:** 4.4–5.2  
+**Moodle component:** `mod_labdefence`
+**Directory:** `mod/labdefence` (Moodle 4.4–5.0) or `public/mod/labdefence` (Moodle 5.1–5.2 standard layout)
+**Build:** R23.9 standalone final / 2026082702
+**Release:** Lab Defence 1.0-rc1
+**Declared Moodle range:** 4.4–5.2
 **Maturity:** Beta
 
 This package is a standalone Moodle activity derived from the Organizer codebase and heavily extended for laboratory-defence scheduling. It now has a completely separate Moodle identity and is intended to be installable **side by side with the original `mod_organizer` plugin**.
@@ -25,7 +25,7 @@ The split covers the runtime identities that would otherwise collide with Organi
 
 ## Outbound communication policy
 
-R23.8.17 removes all outbound communication from the activity. `mod_labdefence` does not send e-mail, Moodle messages, reminders, registration confirmations, cancellation notices or teacher digests. User feedback remains in the Moodle interface after each action. The scheduled task is retained only for housekeeping of deleted/suspended users and queue records.
+R23.8.17 removes all outbound communication from the activity. `mod_labdefence` does not send e-mail, Moodle messages, reminders, registration confirmations, cancellation notices or teacher digests. User feedback remains in the Moodle interface after each action. The scheduled task is retained only for housekeeping of deleted or suspended users and other non-notification maintenance.
 
 ## Compatibility note
 
