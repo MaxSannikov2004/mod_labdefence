@@ -9,13 +9,12 @@ class backup_labdefence_activity_structure_step extends backup_activity_structur
         $labdefence = new backup_nested_element('labdefence', ['id'], [
             'course', 'name', 'intro', 'introformat', 'timemodified', 'isgrouplabdefence',
             'allowregistrationsfromdate', 'duedate', 'alwaysshowdescription', 'relativedeadline', 'grade',
-            'gradeaggregationmethod', 'scale', 'queue', 'visibility', 'hidecalendar', 'nocalendareventslotcreation',
+            'scale', 'visibility', 'hidecalendar', 'nocalendareventslotcreation',
             'locationfieldmandatory', 'includetraineringroups',
             'singleslotprintfield0', 'singleslotprintfield1', 'singleslotprintfield2', 'singleslotprintfield3',
             'singleslotprintfield4', 'singleslotprintfield5', 'singleslotprintfield6', 'singleslotprintfield7',
             'singleslotprintfield8', 'singleslotprintfield9', 'allowedprofilefieldsprint', 'enableprintslotuserfields',
-            'userslotsmin', 'userslotsmax', 'synchronizegroupmembers', 'userslotsdailymax',
-            'labdefencemode', 'labdefencemaxactive', 'labdefenceteacherpolicy',
+            'synchronizegroupmembers', 'userslotsdailymax', 'labdefenceteacherpolicy',
         ]);
 
         // Activity configuration is backed up even when userinfo=false.
@@ -56,11 +55,6 @@ class backup_labdefence_activity_structure_step extends backup_activity_structur
             'allownewappointments', 'teacherapplicantid', 'teacherapplicanttimemodified',
             'teacherapplicanteventid', 'registrationtime', 'labitemid', 'labvariantid',
         ]);
-        $queues = new backup_nested_element('queues');
-        $queue = new backup_nested_element('queue', ['id'], [
-            'slotid', 'userid', 'groupid', 'applicantid', 'eventid', 'teacherapplicantid', 'labitemid',
-            'labvariantid',
-        ]);
         $trainers = new backup_nested_element('trainers');
         $trainer = new backup_nested_element('trainer', ['id'], ['slotid', 'trainerid', 'eventid']);
 
@@ -78,8 +72,6 @@ class backup_labdefence_activity_structure_step extends backup_activity_structur
         $slots->add_child($slot);
         $slot->add_child($appointments);
         $appointments->add_child($appointment);
-        $slot->add_child($queues);
-        $queues->add_child($queue);
         $slot->add_child($trainers);
         $trainers->add_child($trainer);
 
@@ -107,7 +99,6 @@ class backup_labdefence_activity_structure_step extends backup_activity_structur
                 ['labdefenceid' => backup::VAR_PARENTID]
             );
             $appointment->set_source_table('labdefence_slot_appointments', ['slotid' => backup::VAR_PARENTID]);
-            $queue->set_source_table('labdefence_slot_queues', ['slotid' => backup::VAR_PARENTID]);
             $trainer->set_source_table('labdefence_slot_trainer', ['slotid' => backup::VAR_PARENTID]);
         } else {
             // Creation batches are configuration/provenance and are restored without user data,
@@ -138,11 +129,6 @@ class backup_labdefence_activity_structure_step extends backup_activity_structur
         $appointment->annotate_ids('group', 'groupid');
         $appointment->annotate_ids('event', 'eventid');
         $appointment->annotate_ids('event', 'teacherapplicanteventid');
-        $queue->annotate_ids('user', 'userid');
-        $queue->annotate_ids('user', 'applicantid');
-        $queue->annotate_ids('user', 'teacherapplicantid');
-        $queue->annotate_ids('group', 'groupid');
-        $queue->annotate_ids('event', 'eventid');
         $trainer->annotate_ids('user', 'trainerid');
         $trainer->annotate_ids('event', 'eventid');
 

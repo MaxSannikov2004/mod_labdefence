@@ -69,22 +69,12 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
             'labitemid' => 'privacy:metadata:labdefence_slot_appointments:labitemid',
             'labvariantid' => 'privacy:metadata:labdefence_slot_appointments:labvariantid',
         ];
-        $labdefenceslotqueues = [
-            'userid' => 'privacy:metadata:useridqueue',
-            'groupid' => 'privacy:metadata:groupidqueue',
-            'applicantid' => 'privacy:metadata:applicantidqueue',
-            'teacherapplicantid' => 'privacy:metadata:teacherapplicantid',
-            'labitemid' => 'privacy:metadata:labdefence_slot_queues:labitemid',
-            'labvariantid' => 'privacy:metadata:labdefence_slot_queues:labvariantid',
-        ];
         $labdefenceslottrainer = [
             'trainerid' => 'privacy:metadata:trainerid',
         ];
 
         $collection->add_database_table('labdefence_slot_appointments', $labdefenceslotappointments,
             'privacy:metadata:labdefenceslotappointments');
-        $collection->add_database_table('labdefence_slot_queues', $labdefenceslotqueues,
-            'privacy:metadata:labdefenceslotqueues');
         $collection->add_database_table('labdefence_slot_trainer', $labdefenceslottrainer,
             'privacy:metadata:labdefenceslottrainer');
         $collection->add_database_table('labdefence_meeting_resources', [
@@ -116,7 +106,7 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
 
         $contextlist = new contextlist();
 
-        // Keep each relation independent. An activity may contain queue or trainer data without any appointment rows.
+        // Keep each relation independent. An activity may contain trainer data without appointment rows.
         $sql = "SELECT DISTINCT ctx.id
                   FROM {course_modules} cm
                   JOIN {modules} m ON cm.module = m.id AND m.name = :modulename
@@ -139,24 +129,6 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
             'appointmentapplicantid' => $userid,
             'appointmentteacherid' => $userid,
         ]);
-
-        $contextlist->add_from_sql(
-            "SELECT DISTINCT ctx.id
-               FROM {course_modules} cm
-               JOIN {modules} m ON cm.module = m.id AND m.name = :modulename
-               JOIN {labdefence} o ON cm.instance = o.id
-               JOIN {context} ctx ON cm.id = ctx.instanceid AND ctx.contextlevel = :contextlevel
-               JOIN {labdefence_slots} s ON o.id = s.labdefenceid
-               JOIN {labdefence_slot_queues} q ON s.id = q.slotid
-              WHERE q.userid = :queueuserid OR q.applicantid = :queueapplicantid OR q.teacherapplicantid = :queueteacherid",
-            [
-                'modulename' => 'labdefence',
-                'contextlevel' => CONTEXT_MODULE,
-                'queueuserid' => $userid,
-                'queueapplicantid' => $userid,
-                'queueteacherid' => $userid,
-            ]
-        );
 
         $contextlist->add_from_sql(
             "SELECT DISTINCT ctx.id
@@ -270,12 +242,6 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
         $userlist->add_from_sql('userid', $appointmentsql, $params);
         $userlist->add_from_sql('applicantid', $appointmentsql, $params);
         $userlist->add_from_sql('teacherapplicantid', $appointmentsql, $params);
-
-        $queuesql = "SELECT oq.userid, oq.applicantid, oq.teacherapplicantid" . $base .
-            " JOIN {labdefence_slot_queues} oq ON oq.slotid = os.id" . $where;
-        $userlist->add_from_sql('userid', $queuesql, $params);
-        $userlist->add_from_sql('applicantid', $queuesql, $params);
-        $userlist->add_from_sql('teacherapplicantid', $queuesql, $params);
 
         $trainersql = "SELECT ot.trainerid" . $base .
             " JOIN {labdefence_slot_trainer} ot ON ot.slotid = os.id" . $where;
@@ -477,14 +443,10 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
     protected static function export_appointments(\context $context, $labdefence, \stdClass $user) {
         global $DB;
 
-        // Fetch all appointments of participants or trainers.
         $params = [
             'guserid' => $user->id,
             'labdefence' => $labdefence->labdefenceid,
             'useridappointment' => $user->id,
-            'guserid2' => $user->id,
-            'labdefence2' => $labdefence->labdefenceid,
-            'useridqueue' => $user->id,
             'labdefence3' => $labdefence->labdefenceid,
             'teacherapplicantid' => $user->id,
             'labdefence4' => $labdefence->labdefenceid,
@@ -492,9 +454,10 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
         ];
 
         $sql = "
-                  SELECT 1 as participant, 0 as inqueue, 0 as teacherapplicant, 0 as teacher, a.id, a.attended, a.grade,
+                  SELECT 1 as participant, 0 as teacherapplicant, 0 as teacher, a.id, a.attended, a.grade,
                   a.comments, a.teacherapplicanttimemodified, a.teacherapplicantid, s.starttime,
-                  s.duration, s.location, gm.groupid, g.name as groupname, a.applicantid, a.allownewappointments, a.userid, a.labitemid, li.name AS labname, li.shortname AS labshortname,
+                  s.duration, s.location, gm.groupid, g.name as groupname, a.applicantid, a.allownewappointments,
+                  a.userid, a.labitemid, li.name AS labname, li.shortname AS labshortname,
                   a.labvariantid, lv.shortname AS labvariantshortname
                   FROM {labdefence_slot_appointments} a
                   JOIN {labdefence_slots} s ON s.id = a.slotid
@@ -503,53 +466,28 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
                   LEFT JOIN {labdefence_labvariants} lv ON lv.id = a.labvariantid
                   LEFT JOIN {groups_members} gm ON gm.userid = :guserid AND gm.groupid = a.groupid
                   LEFT JOIN {groups} g ON gm.groupid = g.id
-                  WHERE
-                      o.id = :labdefence
-                      AND (
-                      a.userid = :useridappointment
-                      )
+                  WHERE o.id = :labdefence AND a.userid = :useridappointment
 
                   UNION
 
-                  SELECT 0 as participant, 1 as inqueue, 0 as teacherapplicant, 0 as teacher, q.id, 0 as attended, 0 as grade,
-                  '' as comments, null as teacherapplicanttimemodified, 0 as teacherapplicantid, s.starttime,
-                  s.duration, s.location, gm.groupid, g.name as groupname, q.applicantid, 0 as allownewappointments, q.userid, q.labitemid, li.name AS labname, li.shortname AS labshortname,
-                  q.labvariantid, lv.shortname AS labvariantshortname
-                  FROM {labdefence_slot_queues} q
-                  JOIN {labdefence_slots} s ON s.id = q.slotid
-                  JOIN {labdefence} o ON s.labdefenceid = o.id
-                  LEFT JOIN {labdefence_labitems} li ON li.id = q.labitemid
-                  LEFT JOIN {labdefence_labvariants} lv ON lv.id = q.labvariantid
-                  LEFT JOIN {groups_members} gm ON gm.userid = :guserid2 AND gm.groupid = q.groupid
-                  LEFT JOIN {groups} g ON gm.groupid = g.id
-                  WHERE
-                      o.id = :labdefence2
-                      AND (
-                      q.userid = :useridqueue
-                      )
-
-                  UNION
-
-                  SELECT 0 as participant, 0 as inqueue, 1 as teacherapplicant, 0 as teacher, a.id, a.attended, a.grade,
+                  SELECT 0 as participant, 1 as teacherapplicant, 0 as teacher, a.id, a.attended, a.grade,
                   a.comments, a.teacherapplicanttimemodified, a.teacherapplicantid, s.starttime,
-                  s.duration, s.location, 0 as groupid, '' as groupname, a.applicantid, a.allownewappointments, a.userid, a.labitemid, li.name AS labname, li.shortname AS labshortname,
+                  s.duration, s.location, 0 as groupid, '' as groupname, a.applicantid, a.allownewappointments,
+                  a.userid, a.labitemid, li.name AS labname, li.shortname AS labshortname,
                   a.labvariantid, lv.shortname AS labvariantshortname
                   FROM {labdefence_slot_appointments} a
                   JOIN {labdefence_slots} s ON s.id = a.slotid
                   JOIN {labdefence} o ON s.labdefenceid = o.id
                   LEFT JOIN {labdefence_labitems} li ON li.id = a.labitemid
                   LEFT JOIN {labdefence_labvariants} lv ON lv.id = a.labvariantid
-                  WHERE
-                      o.id = :labdefence3
-                      AND (
-                      a.teacherapplicantid = :teacherapplicantid
-                      )
+                  WHERE o.id = :labdefence3 AND a.teacherapplicantid = :teacherapplicantid
 
                   UNION
 
-                  SELECT 0 as participant, 0 as inqueue, 0 as teacherapplicant, 1 as teacher, a.id, a.attended, a.grade,
+                  SELECT 0 as participant, 0 as teacherapplicant, 1 as teacher, a.id, a.attended, a.grade,
                   a.comments, a.teacherapplicanttimemodified, a.teacherapplicantid, s.starttime,
-                  s.duration, s.location, 0 as groupid, '' as groupname, a.applicantid, a.allownewappointments, a.userid, a.labitemid, li.name AS labname, li.shortname AS labshortname,
+                  s.duration, s.location, 0 as groupid, '' as groupname, a.applicantid, a.allownewappointments,
+                  a.userid, a.labitemid, li.name AS labname, li.shortname AS labshortname,
                   a.labvariantid, lv.shortname AS labvariantshortname
                   FROM {labdefence_slot_appointments} a
                   JOIN {labdefence_slots} s ON s.id = a.slotid
@@ -557,27 +495,19 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
                   LEFT JOIN {labdefence_labitems} li ON li.id = a.labitemid
                   LEFT JOIN {labdefence_labvariants} lv ON lv.id = a.labvariantid
                   JOIN {labdefence_slot_trainer} t ON s.id = t.slotid
-                  WHERE
-                      o.id = :labdefence4
-                      AND (
-                      t.trainerid = :trainerid
-                      )
+                  WHERE o.id = :labdefence4 AND t.trainerid = :trainerid
               ";
 
         $rs = $DB->get_recordset_sql($sql, $params);
-
-        foreach ($rs as $id => $cur) {
+        foreach ($rs as $cur) {
             if ($cur->participant == "1") {
                 static::export_appointment_participant($context, $cur);
-            } else if ($cur->inqueue == "1") {
-                static::export_appointment_inqueue($context, $cur);
             } else if ($cur->teacherapplicant == "1") {
                 static::export_appointment_teacherapplicant($context, $cur);
             } else if ($cur->teacher == "1") {
                 static::export_appointment_teacher($context, $cur);
             }
         }
-
         $rs->close();
     }
 
@@ -611,28 +541,6 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
         writer::with_context($context)->export_data(['participant slot ' . $appointment->id], $appointmentdata);
     }
 
-    /**
-     * Formats and then exports the appointment data for participants in waiting queue.
-     *
-     * @param  \context $context
-     * @param  \stdClass $inqueue
-     */
-    protected static function export_appointment_inqueue(\context $context, \stdClass $inqueue) {
-        $inqueue->groupid = is_null($inqueue->groupid) ? 0 : $inqueue->groupid;
-        $inqueue->teacherapplicantid = is_null($inqueue->teacherapplicantid) ? 0 : $inqueue->teacherapplicantid;
-        $inqueuedata = (object)[
-            'Waiting queue slot from' => transform::datetime($inqueue->starttime),
-            'Waiting queue slot to' => transform::datetime($inqueue->starttime + $inqueue->duration),
-            'Appointment slot location' => $inqueue->location,
-            'Groupmember' => transform::yesno($inqueue->groupid),
-            'Groupname' => $inqueue->groupid ? $inqueue->groupname : "",
-            'Laboratory' => $inqueue->labname ?? '',
-            'Laboratory short name' => $inqueue->labshortname ?? '',
-            'Laboratory level' => $inqueue->labvariantshortname ?? '',
-        ];
-
-        writer::with_context($context)->export_data(['participant queue ' . $inqueue->id], $inqueuedata);
-    }
 
     /**
      * Formats and then exports the appointment data for teachers which assigned a participant to a slot.
@@ -713,7 +621,6 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
                 // Delete all user-owned booking data for these slots.
                 if (!empty($slotids)) {
                     $DB->delete_records_list('labdefence_slot_appointments', 'slotid', $slotids);
-                    $DB->delete_records_list('labdefence_slot_queues', 'slotid', $slotids);
                     $DB->delete_records_list('labdefence_slot_trainer', 'slotid', $slotids);
                 }
                 $DB->delete_records('labdefence_lab_reopens', ['labdefenceid' => $id]);
@@ -794,14 +701,11 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
         list($select, $params) = $DB->get_in_or_equal($labdefenceids);
         $slotids = $DB->get_fieldset_select('labdefence_slots', 'id', 'labdefenceid ' . $select, $params);
         if ($slotids) {
-            // Delete all appointments/queues/trainer assignments owned by this user.
+            // Delete all appointments/trainer assignments owned by this user.
             list($slotidssql, $slotidsparams) = $DB->get_in_or_equal($slotids, SQL_PARAMS_NAMED, 'privslot');
             $DB->delete_records_select('labdefence_slot_appointments',
                 "(userid = :userid) AND slotid " . $slotidssql,
                 $slotidsparams + ['userid' => $user->id]);
-            $DB->delete_records_select('labdefence_slot_queues',
-                "(userid = :queueuserid) AND slotid " . $slotidssql,
-                $slotidsparams + ['queueuserid' => $user->id]);
             $DB->delete_records_select('labdefence_slot_trainer',
                 "(trainerid = :trainerid) AND slotid " . $slotidssql,
                 $slotidsparams + ['trainerid' => $user->id]);
@@ -814,9 +718,6 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
             $DB->set_field_select('labdefence_slot_appointments', 'teacherapplicantid', null,
                 "teacherapplicantid = :appointmentteacher AND slotid " . $slotidssql,
                 $slotidsparams + ['appointmentteacher' => $user->id]);
-            $DB->set_field_select('labdefence_slot_queues', 'teacherapplicantid', null,
-                "teacherapplicantid = :queueteacher AND slotid " . $slotidssql,
-                $slotidsparams + ['queueteacher' => $user->id]);
         }
 
         list($orgsql, $orgparams) = $DB->get_in_or_equal($labdefenceids, SQL_PARAMS_NAMED, 'org');
@@ -883,25 +784,20 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
                 list($slotidssql, $slotidsparams) = $DB->get_in_or_equal($slotids, SQL_PARAMS_NAMED);
 
                 list($usersql, $userparams) = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
-                // Delete all appointments of these users in these slots.
+                // Delete appointments and trainer assignments for these users in these slots.
                 $allparams = $slotidsparams + $userparams;
                 $DB->delete_records_select('labdefence_slot_appointments',
-                    "slotid " . $slotidssql . " AND userid " . $usersql, $allparams);
-                $DB->delete_records_select('labdefence_slot_queues',
                     "slotid " . $slotidssql . " AND userid " . $usersql, $allparams);
                 $DB->delete_records_select('labdefence_slot_trainer',
                     "slotid " . $slotidssql . " AND trainerid " . $usersql, $allparams);
                 self::recanonicalize_group_applicants($slotids, array_map('intval', $userids));
 
                 // Selected mentor references are personal data too. Clear them
-                // on surviving appointment/queue rows for every erased user.
+                // on surviving appointment rows for every erased user.
                 list($teacherusersql, $teacheruserparams) = $DB->get_in_or_equal(
                     $userids, SQL_PARAMS_NAMED, 'privteacheruser'
                 );
                 $DB->set_field_select('labdefence_slot_appointments', 'teacherapplicantid', null,
-                    "slotid " . $slotidssql . " AND teacherapplicantid " . $teacherusersql,
-                    $slotidsparams + $teacheruserparams);
-                $DB->set_field_select('labdefence_slot_queues', 'teacherapplicantid', null,
                     "slotid " . $slotidssql . " AND teacherapplicantid " . $teacherusersql,
                     $slotidsparams + $teacheruserparams);
 
@@ -987,22 +883,6 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
         }
         $recordset->close();
 
-        [$qslotsql, $qslotparams] = $DB->get_in_or_equal($slotids, SQL_PARAMS_NAMED, 'privrepqslot');
-        [$qerasedsql, $qerasedparams] = $DB->get_in_or_equal($eraseduserids, SQL_PARAMS_NAMED, 'privrepqerased');
-        $recordset = $DB->get_recordset_sql(
-            "SELECT DISTINCT q.slotid, q.groupid
-               FROM {labdefence_slot_queues} q
-              WHERE q.slotid {$qslotsql} AND q.groupid > 0 AND q.applicantid {$qerasedsql}",
-            $qslotparams + $qerasedparams
-        );
-        foreach ($recordset as $booking) {
-            $bookings[(int)$booking->slotid . ':' . (int)$booking->groupid] = [
-                'slotid' => (int)$booking->slotid,
-                'groupid' => (int)$booking->groupid,
-            ];
-        }
-        $recordset->close();
-
         foreach ($bookings as $booking) {
             $slotid = (int)$booking['slotid'];
             $groupid = (int)$booking['groupid'];
@@ -1019,20 +899,6 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
                 1
             );
             if (!$rows) {
-                [$qnoterasedsql, $qnoterasedparams] = $DB->get_in_or_equal(
-                    $eraseduserids, SQL_PARAMS_NAMED, 'privrepqnotuser', false
-                );
-                $rows = $DB->get_records_sql(
-                    "SELECT id, userid
-                       FROM {labdefence_slot_queues}
-                      WHERE slotid = :qslotid AND groupid = :qgroupid AND userid {$qnoterasedsql}
-                   ORDER BY id ASC",
-                    ['qslotid' => $slotid, 'qgroupid' => $groupid] + $qnoterasedparams,
-                    0,
-                    1
-                );
-            }
-            if (!$rows) {
                 // No surviving physical row remains for this logical booking.
                 continue;
             }
@@ -1047,13 +913,6 @@ class provider implements metadataprovider, pluginprovider, core_userlist_provid
             $DB->set_field_select('labdefence_slot_appointments', 'applicantid', $replacementid,
                 "slotid = :updateslotid AND groupid = :updategroupid AND applicantid {$updateerasedsql}",
                 ['updateslotid' => $slotid, 'updategroupid' => $groupid] + $updateerasedparams);
-
-            [$qupdateerasedsql, $qupdateerasedparams] = $DB->get_in_or_equal(
-                $eraseduserids, SQL_PARAMS_NAMED, 'privrepqupdateuser'
-            );
-            $DB->set_field_select('labdefence_slot_queues', 'applicantid', $replacementid,
-                "slotid = :updateqslotid AND groupid = :updateqgroupid AND applicantid {$qupdateerasedsql}",
-                ['updateqslotid' => $slotid, 'updateqgroupid' => $groupid] + $qupdateerasedparams);
         }
     }
 

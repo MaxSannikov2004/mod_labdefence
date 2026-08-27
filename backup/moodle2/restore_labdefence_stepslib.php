@@ -31,13 +31,8 @@ class restore_labdefence_activity_structure_step extends restore_activity_struct
         global $DB;
         $data = (object)$data;
         $data->course = $this->get_courseid();
-        unset($data->emailteachers);
-        $data->labdefencemode = 1;
-        $data->labdefencemaxactive = 1;
-        $data->queue = 0;
-        $data->userslotsmin = 0;
-        $data->userslotsmax = 0;
-        $data->gradeaggregationmethod = 0;
+        unset($data->emailteachers, $data->labdefencemode, $data->labdefencemaxactive, $data->queue,
+            $data->userslotsmin, $data->userslotsmax, $data->gradeaggregationmethod);
         if (!isset($data->labdefenceteacherpolicy)) {
             $data->labdefenceteacherpolicy = 0;
         }
@@ -263,43 +258,12 @@ class restore_labdefence_activity_structure_step extends restore_activity_struct
         }
     }
 
+    /**
+     * Accept queue records from historical backups but deliberately discard them.
+     * Waiting queues were removed in R23.9 final and must never be recreated.
+     */
     protected function process_queue($data) {
-        global $DB;
-        $data = (object)$data;
-        $oldid = (int)$data->id;
-        unset($data->notified);
-        $data->slotid = $this->get_new_parentid('slot');
-        $data->userid = !empty($data->userid) ? (int)$this->get_mappingid('user', $data->userid) : 0;
-        $data->groupid = !empty($data->groupid) ? (int)$this->get_mappingid('group', $data->groupid) : 0;
-        $data->applicantid = !empty($data->applicantid) ? (int)$this->get_mappingid('user', $data->applicantid) : 0;
-        $data->teacherapplicantid = !empty($data->teacherapplicantid)
-            ? (int)$this->get_mappingid('user', $data->teacherapplicantid) : null;
-        if (!empty($data->labitemid)) {
-            $oldlabitemid = (int)$data->labitemid;
-            $data->labitemid = (int)$this->get_mappingid('labdefence_labitem', $oldlabitemid) ?: null;
-            if (!$data->labitemid) {
-                throw new \moodle_exception('restorelabmappingmissing', 'labdefence', '', $oldlabitemid);
-            }
-        }
-        if (!empty($data->labvariantid)) {
-            $oldlabvariantid = (int)$data->labvariantid;
-            $data->labvariantid = (int)$this->get_mappingid('labdefence_labvariant', $oldlabvariantid) ?: null;
-            if (!$data->labvariantid) {
-                // The variant's Assignment may have been excluded from restore.
-                // Keep the logical lab booking but do not remap it to a different level.
-                $this->log('Lab Defence Lab Defence: captured variant ' . $oldlabvariantid
-                    . ' was not restored; booking keeps its laboratory without a level.', backup::LOG_WARNING);
-            }
-        }
-        if (!empty($data->eventid)) {
-            $data->eventid = $this->get_mappingid('event', $data->eventid) ?: 0;
-        }
-        $context = context_course::instance($this->get_courseid());
-        $process = $data->userid && is_enrolled($context, $data->userid, 'mod/labdefence:register');
-        if ($process) {
-            $newid = $DB->insert_record('labdefence_slot_queues', $data);
-            $this->set_mapping('queue', $oldid, $newid);
-        }
+        // No-op by design. Keeping the restore path preserves compatibility with old backup XML.
     }
 
     protected function process_labreopen($data) {
@@ -333,7 +297,7 @@ class restore_labdefence_activity_structure_step extends restore_activity_struct
     /** Repair applicantid only when its original user was not restored and mapping became zero. */
     private function repair_unmapped_group_applicants(int $labdefenceid): void {
         global $DB;
-        foreach (['labdefence_slot_appointments', 'labdefence_slot_queues'] as $table) {
+        foreach (['labdefence_slot_appointments'] as $table) {
             $rows = $DB->get_records_sql(
                 "SELECT r.id, r.slotid, r.groupid
                    FROM {{$table}} r
@@ -371,9 +335,7 @@ class restore_labdefence_activity_structure_step extends restore_activity_struct
         $this->repair_unmapped_group_applicants((int)$labdefenceid);
 
         if ($labdefence = $DB->get_record('labdefence', ['id' => $labdefenceid])) {
-            if (!empty($labdefence->labdefencemode)) {
-                \mod_labdefence\local\labitem_manager::sync_grade_items($labdefence);
-            }
+            \mod_labdefence\local\labitem_manager::sync_grade_items($labdefence);
         }
     }
 }
