@@ -137,47 +137,8 @@ final class schedule_preview_service_test extends \advanced_testcase {
         $this->assertSame(1, (int)$preview['summary']['conflicts']);
     }
 
-    public function test_selected_mentor_queue_blocks_parallel_builder_for_that_mentor(): void {
-        $generator = $this->getDataGenerator();
-        $teacherA = $generator->create_user();
-        $teacherB = $generator->create_user();
-        $student = $generator->create_user();
-        $generator->enrol_user($teacherA->id, $this->labdefence->course, 'teacher');
-        $generator->enrol_user($teacherB->id, $this->labdefence->course, 'teacher');
-        $generator->enrol_user($student->id, $this->labdefence->course, 'student');
-        /** @var \mod_labdefence_generator $orggenerator */
-        $orggenerator = $generator->get_plugin_generator('mod_labdefence');
-
-        $future = new \DateTimeImmutable('+42 days', new \DateTimeZone('UTC'));
-        $future = $future->setTime(14, 0, 0);
-        $slot = $orggenerator->create_slot($this->labdefence, [
-            'starttime' => $future->getTimestamp(),
-            'duration' => 1800,
-        ]);
-        $orggenerator->create_slot_trainer((int)$slot->id, (int)$teacherA->id);
-        $orggenerator->create_queue((int)$slot->id, (int)$student->id, [
-            'teacherapplicantid' => (int)$teacherB->id,
-        ]);
-
-        $input = $this->base_input([
-            'periodfrom' => $future->format('Y-m-d'),
-            'periodto' => $future->format('Y-m-d'),
-            'timezone' => 'UTC',
-            'rules' => [[
-                'weekday' => (int)$future->format('N'),
-                'from' => '14:00',
-                'to' => '14:30',
-            ]],
-            'duration' => 1800,
-            'trainerids' => [(int)$teacherB->id],
-        ]);
-        $preview = schedule_preview_service::preview($this->labdefence, $this->context, $this->userid, $input);
-        $this->assertSame(1, (int)$preview['summary']['conflicts']);
-    }
-
     public function test_lab_defence_rejects_legacy_pooled_builder_mode(): void {
         $labdefence = clone $this->labdefence;
-        $labdefence->labdefencemode = 1;
         $input = $this->base_input([
             'parallelmode' => schedule_preview_service::PARALLEL_POOLED,
         ]);
@@ -215,8 +176,7 @@ final class schedule_preview_service_test extends \advanced_testcase {
             'visibility' => 2,
             'visible' => 1,
             'teachervisible' => 1,
-            'notificationtime' => 0,
-            'availablefrom' => 0,
+                'availablefrom' => 0,
             'comments' => '',
             'meetingresourceid' => 0,
             'location' => '',

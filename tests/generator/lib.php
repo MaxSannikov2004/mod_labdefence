@@ -30,7 +30,6 @@ class mod_labdefence_generator extends testing_module_generator {
             'intro' => '',
             'introformat' => FORMAT_HTML,
             'isgrouplabdefence' => 0,
-            'emailteachers' => 0,
             // labdefence_add_instance() always creates/updates the instance calendar event,
             // and labdefence_change_event_instance() reads these properties directly.
             // Keep them explicitly present even though the DB columns are nullable.
@@ -39,20 +38,14 @@ class mod_labdefence_generator extends testing_module_generator {
             'alwaysshowdescription' => 0,
             'relativedeadline' => 0,
             'grade' => 0,
-            'gradeaggregationmethod' => 0,
             'scale' => 0,
-            'queue' => 0,
             'visibility' => 2,
             'hidecalendar' => 0,
             'nocalendareventslotcreation' => 1,
             'locationfieldmandatory' => 0,
             'includetraineringroups' => 0,
-            'userslotsmin' => 0,
-            'userslotsmax' => 0,
             'userslotsdailymax' => 0,
             'synchronizegroupmembers' => 0,
-            'labdefencemode' => 0,
-            'labdefencemaxactive' => 1,
             'labdefenceteacherpolicy' => 0,
         ];
         foreach ($defaults as $key => $value) {
@@ -85,10 +78,8 @@ class mod_labdefence_generator extends testing_module_generator {
             'availablefrom' => 0,
             'timemodified' => time(),
             'bookinglock' => 0,
-            'notificationtime' => 0,
             'comments' => '',
             'teachervisible' => 1,
-            'notified' => 0,
             'visible' => 1,
             'isgroupappointment' => 0,
         ];
@@ -131,7 +122,6 @@ class mod_labdefence_generator extends testing_module_generator {
             'grade' => null,
             'feedback' => '',
             'comments' => '',
-            'notified' => 0,
             'registrationtime' => time(),
         ];
         $appointment = (object)array_merge($defaults, $record);
@@ -139,25 +129,4 @@ class mod_labdefence_generator extends testing_module_generator {
         return $appointment;
     }
 
-    /**
-     * Create a raw queue fixture.
-     *
-     * @param int $slotid
-     * @param int $userid
-     * @param array $record
-     * @return stdClass
-     */
-    public function create_queue(int $slotid, int $userid, array $record = []): stdClass {
-        global $DB;
-        $defaults = [
-            'slotid' => $slotid,
-            'userid' => $userid,
-            'groupid' => 0,
-            'applicantid' => $userid,
-            'notified' => 0,
-        ];
-        $queue = (object)array_merge($defaults, $record);
-        $queue->id = (int)$DB->insert_record('labdefence_slot_queues', $queue);
-        return $queue;
-    }
 }

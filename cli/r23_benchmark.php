@@ -54,7 +54,7 @@ if ($labdefenceid <= 0 && $courseid <= 0) {
     cli_error('Provide --courseid or --labdefenceid.');
 }
 if ($labdefenceid <= 0) {
-    $labdefences = $DB->get_records('labdefence', ['course' => $courseid, 'labdefencemode' => 1], 'id ASC');
+    $labdefences = $DB->get_records('labdefence', ['course' => $courseid], 'id ASC');
     if (count($labdefences) !== 1) {
         cli_error('Expected exactly one Lab Defence Lab Defence in the course; found ' . count($labdefences) . '.');
     }

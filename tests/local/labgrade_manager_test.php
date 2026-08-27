@@ -42,9 +42,7 @@ final class labgrade_manager_test extends \advanced_testcase {
         $generator->enrol_user($this->student->id, $this->course->id, 'student');
         $this->labdefence = $generator->create_module('labdefence', [
             'course' => $this->course->id,
-            'name' => 'Lab defence',
-            'labdefencemode' => 1,
-            'nocalendareventslotcreation' => 1,
+            'name' => 'Lab defence',            'nocalendareventslotcreation' => 1,
         ]);
         $labid = labitem_manager::create((int)$this->labdefence->id, 'LR1', 'Laboratory 1', 5.0);
         $this->labitem = labitem_manager::get((int)$this->labdefence->id, $labid);

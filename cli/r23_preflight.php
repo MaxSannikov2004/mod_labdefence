@@ -188,16 +188,18 @@ $requireindex = static function(string $table, array $fields, bool $unique = fal
 
 // Only enforce artifacts for savepoints already committed in config_plugins.
 if ($dbversion >= 2026081801) {
-    $requirefield('labdefence', 'labdefencemode');
-    $requirefield('labdefence', 'labdefencemaxactive');
     if ($requiretable('labdefence_labitems')) {
         $requireindex('labdefence_labitems', ['labdefenceid', 'itemnumber'], true);
         $requireindex('labdefence_labitems', ['labdefenceid', 'shortname'], true);
     }
     $requirefield('labdefence_slot_appointments', 'labitemid');
     $requireindex('labdefence_slot_appointments', ['labitemid']);
-    $requirefield('labdefence_slot_queues', 'labitemid');
-    $requireindex('labdefence_slot_queues', ['labitemid']);
+    if ($dbversion < 2026082702) {
+        $requirefield('labdefence', 'labdefencemode');
+        $requirefield('labdefence', 'labdefencemaxactive');
+        $requirefield('labdefence_slot_queues', 'labitemid');
+        $requireindex('labdefence_slot_queues', ['labitemid']);
+    }
 }
 if ($dbversion >= 2026081802) {
     $requiretable('labdefence_meeting_resources');
@@ -211,7 +213,9 @@ if ($dbversion >= 2026081803) {
     $requireindex('labdefence_slots', ['labdefenceid', 'starttime']);
     $requireindex('labdefence_slot_trainer', ['trainerid', 'slotid']);
     $requireindex('labdefence_slot_appointments', ['slotid', 'teacherapplicantid']);
-    $requireindex('labdefence_slot_queues', ['slotid', 'teacherapplicantid']);
+    if ($dbversion < 2026082702) {
+        $requireindex('labdefence_slot_queues', ['slotid', 'teacherapplicantid']);
+    }
 }
 if ($dbversion >= 2026081804) {
     if ($requiretable('labdefence_lab_reopens')) {
@@ -241,8 +245,24 @@ if ($dbversion >= 2026082402) {
     }
     $requirefield('labdefence_slot_appointments', 'labvariantid');
     $requireindex('labdefence_slot_appointments', ['labvariantid']);
-    $requirefield('labdefence_slot_queues', 'labvariantid');
-    $requireindex('labdefence_slot_queues', ['labvariantid']);
+    if ($dbversion < 2026082702) {
+        $requirefield('labdefence_slot_queues', 'labvariantid');
+        $requireindex('labdefence_slot_queues', ['labvariantid']);
+    }
+}
+
+if ($dbversion >= 2026082702) {
+    $legacytable = new xmldb_table('labdefence_slot_queues');
+    if ($dbman->table_exists($legacytable)) {
+        $fail('Legacy queue table labdefence_slot_queues still exists after R23.9 final migration.');
+    } else {
+        $ok('Legacy queue table has been removed.');
+    }
+    foreach (['queue', 'userslotsmin', 'userslotsmax', 'gradeaggregationmethod', 'labdefencemode', 'labdefencemaxactive'] as $fieldname) {
+        if ($dbman->field_exists(new xmldb_table('labdefence'), new xmldb_field($fieldname))) {
+            $fail("Legacy field labdefence.{$fieldname} still exists after R23.9 final migration.");
+        }
+    }
 }
 
 if ($codeversion < $dbversion) {

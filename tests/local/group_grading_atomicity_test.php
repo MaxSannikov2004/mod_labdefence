@@ -36,9 +36,7 @@ final class group_grading_atomicity_test extends \advanced_testcase {
             $generator->enrol_user($student->id, $course->id, 'student');
         }
         $labdefence = $generator->create_module('labdefence', [
-            'course' => $course->id,
-            'labdefencemode' => 1,
-            'nocalendareventslotcreation' => 1,
+            'course' => $course->id,            'nocalendareventslotcreation' => 1,
         ]);
         $labid = labitem_manager::create((int)$labdefence->id, 'LR1', 'Laboratory 1', 5.0);
         $lab = labitem_manager::get((int)$labdefence->id, $labid);
@@ -113,9 +111,7 @@ final class group_grading_atomicity_test extends \advanced_testcase {
             $generator->enrol_user($student->id, $course->id, 'student');
         }
         $labdefence = $generator->create_module('labdefence', [
-            'course' => $course->id,
-            'labdefencemode' => 1,
-            'nocalendareventslotcreation' => 1,
+            'course' => $course->id,            'nocalendareventslotcreation' => 1,
         ]);
         $labid = labitem_manager::create((int)$labdefence->id, 'LR1', 'Laboratory 1', 5.0);
         $lab = labitem_manager::get((int)$labdefence->id, $labid);

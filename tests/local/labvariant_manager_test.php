@@ -24,9 +24,7 @@ final class labvariant_manager_test extends \advanced_testcase {
         $this->course = $this->getDataGenerator()->create_course();
         $this->labdefence = $this->getDataGenerator()->create_module('labdefence', [
             'course' => $this->course->id,
-            'name' => 'Lab defence',
-            'labdefencemode' => 1,
-            'nocalendareventslotcreation' => 1,
+            'name' => 'Lab defence',            'nocalendareventslotcreation' => 1,
         ]);
     }
 

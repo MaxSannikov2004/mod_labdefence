@@ -70,7 +70,7 @@ Examples:
   php mod/labdefence/cli/r23_scenario.php --action=cleanup --courseid=123 --confirm=DELETE-R23-STAGING
 
 Profiles:
-  smoke     3 trainers, 8 students, 6 labs, bookings, queue, grades.
+  smoke     3 trainers, 8 students, 6 labs, bookings, full-slot rejection, grades.
   parallel  6 trainers, 30 students; dense same-time parallel UI fixture.
   load      10 trainers, 1000 students by default; five-day 09:00–19:00 schedule and bookings.
 
@@ -213,29 +213,22 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
         'module' => (int)$module->id,
         'section' => 0,
         'name' => R23_SCENARIO_NAME_PREFIX . ' Lab Defence',
-        'intro' => '<p>R23 staging scenario: parallel slots, lab routing, queue and grades.</p>',
+        'intro' => '<p>R23 staging scenario: parallel slots, lab routing, direct booking and grades.</p>',
         'introformat' => FORMAT_HTML,
         'isgrouplabdefence' => 0,
-        'emailteachers' => 0,
         'allowregistrationsfromdate' => 0,
         'duedate' => 0,
         'alwaysshowdescription' => 0,
         'relativedeadline' => 0,
         'grade' => 0,
-        'gradeaggregationmethod' => 0,
         'scale' => 0,
-        'queue' => 1,
         'visibility' => 2,
         'hidecalendar' => 0,
         'nocalendareventslotcreation' => 0,
         'locationfieldmandatory' => 0,
         'includetraineringroups' => 0,
-        'userslotsmin' => 0,
-        'userslotsmax' => 0,
         'userslotsdailymax' => 0,
         'synchronizegroupmembers' => 0,
-        'labdefencemode' => 1,
-        'labdefencemaxactive' => 1,
         'visible' => 1,
         'cmidnumber' => '',
     ];
@@ -303,7 +296,6 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
         'visibility' => 2,
         'visible' => 1,
         'teachervisible' => 1,
-        'notificationtime' => 0,
         'availablefrom' => 0,
         'comments' => 'R23 CLI scenario',
         'meetingresourceid' => 0,
@@ -320,7 +312,7 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
 
     $slots = r23_get_slots_by_trainer($labdefenceid);
     $appointments = [];
-    $queueid = 0;
+    $fullslotrejection = ['result' => null, 'reason' => null];
     $multilab = ['secondresult' => null, 'secondreason' => null, 'overlapresult' => null, 'overlapreason' => null];
 
     if ($profile === 'load') {
@@ -358,7 +350,7 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
     }
 
     if ($profile === 'smoke') {
-        echo "[seed] Booking students, queueing one student and projecting grades...\n";
+        echo "[seed] Booking students, testing full-slot rejection and projecting grades...\n";
         $base = (new DateTimeImmutable($date->format('Y-m-d') . ' 14:00:00', new DateTimeZone('UTC')))->getTimestamp();
         $targets = [
             [$students[0], $trainers[0], $base, $labs[0]],
@@ -382,17 +374,16 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
             ], '*', MUST_EXIST);
         }
 
-        // Queue Student 06 behind the first full slot, carrying LR6 identity.
+        // A full lane must reject an additional direct booking; there is no waiting-list fallback in R23.9.
         $fullslotid = r23_slot_id($slots, (int)$trainers[0]->id, $base);
         \core\session\manager::set_user($students[5]);
-        $reason = null;
-        labdefence_register_appointment($fullslotid, 0, (int)$students[5]->id, false, null,
-            false, false, null, null, $reason, (int)$labs[5]->id);
-        $queue = $DB->get_record('labdefence_slot_queues', [
-            'slotid' => $fullslotid,
-            'userid' => (int)$students[5]->id,
-        ], '*', MUST_EXIST);
-        $queueid = (int)$queue->id;
+        $fullreason = null;
+        $fullresult = labdefence_register_appointment($fullslotid, 0, (int)$students[5]->id, false, null,
+            false, false, null, null, $fullreason, (int)$labs[5]->id);
+        $fullslotrejection = ['result' => $fullresult, 'reason' => $fullreason];
+        if ($fullresult) {
+            throw new RuntimeException('R23 scenario expected a full slot to reject the extra booking.');
+        }
 
         // Verify per-lab active intents and cross-lab overlap through the real write boundary.
         $secondslotid = r23_slot_id($slots, (int)$trainers[2]->id, $base + 15 * MINSECS);
@@ -466,7 +457,7 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
         'password' => $password,
         'labs' => $labs,
         'batch' => $build,
-        'queueid' => $queueid,
+        'fullslotrejection' => $fullslotrejection,
         'multilab' => $multilab,
     ];
 }
@@ -540,7 +531,7 @@ function r23_verify_scenario(int $courseid, bool $verbose = true): int {
     $cm = get_coursemodule_from_instance('labdefence', $labdefence->id, $courseid, false, MUST_EXIST);
 
     $checks = [];
-    $checks['Lab Defence enabled'] = !empty($labdefence->labdefencemode);
+    $checks['Standalone Lab Defence activity exists'] = (int)$labdefence->id > 0;
     $labs = labitem_manager::get_all((int)$labdefence->id, false);
     $checks['Six laboratory definitions'] = count($labs) === 6;
 
@@ -579,15 +570,7 @@ function r23_verify_scenario(int $courseid, bool $verbose = true): int {
           WHERE s.labdefenceid = :labdefenceid AND (a.labitemid IS NULL OR l.id IS NULL)',
         ['labdefenceid' => (int)$labdefence->id]
     );
-    $badlabqueues = (int)$DB->count_records_sql(
-        'SELECT COUNT(1)
-           FROM {labdefence_slot_queues} q
-           JOIN {labdefence_slots} s ON s.id = q.slotid
-      LEFT JOIN {labdefence_labitems} l ON l.id = q.labitemid AND l.labdefenceid = s.labdefenceid
-          WHERE s.labdefenceid = :labdefenceid AND (q.labitemid IS NULL OR l.id IS NULL)',
-        ['labdefenceid' => (int)$labdefence->id]
-    );
-    $checks['All bookings carry valid lab identity'] = $badlabappointments === 0 && $badlabqueues === 0;
+    $checks['All bookings carry valid lab identity'] = $badlabappointments === 0;
 
     $duplicates = (int)$DB->count_records_sql(
         'SELECT COUNT(1) FROM (
@@ -611,17 +594,7 @@ function r23_verify_scenario(int $courseid, bool $verbose = true): int {
             AND gg.rawgrade IS NOT NULL',
         ['courseid' => $courseid, 'module' => 'labdefence', 'instance' => (int)$labdefence->id]
     );
-    // Parallel fixture is primarily visual and may contain no grades; smoke has a scoped queue row and three grades.
-    $queuecount = (int)$DB->count_records_sql(
-        'SELECT COUNT(1)
-           FROM {labdefence_slot_queues} q
-           JOIN {labdefence_slots} s ON s.id = q.slotid
-          WHERE s.labdefenceid = :labdefenceid',
-        ['labdefenceid' => (int)$labdefence->id]
-    );
-    if ($queuecount > 0) {
-        $checks['Smoke Gradebook projection exists'] = $graded >= 3;
-    }
+    // Visual/load fixtures may contain no grades; the smoke seed projects three distinct grades.
 
     $failures = 0;
     if ($verbose) {
@@ -640,7 +613,6 @@ function r23_verify_scenario(int $courseid, bool $verbose = true): int {
     if ($verbose) {
         echo "\nCounts: slots={$slotcount}, appointments=" .
             $DB->count_records_sql('SELECT COUNT(1) FROM {labdefence_slot_appointments} a JOIN {labdefence_slots} s ON s.id=a.slotid WHERE s.labdefenceid=:id', ['id' => $labdefence->id]) .
-            ', queue=' . $queuecount .
             ", rawgrades={$graded}\n";
         echo 'Course URL: ' . $CFG->wwwroot . '/course/view.php?id=' . $courseid . "\n";
         echo 'Lab Defence URL: ' . $CFG->wwwroot . '/mod/labdefence/view.php?id=' . $cm->id . "\n";
@@ -719,7 +691,8 @@ function r23_print_seed_result(array $result): void {
         echo "\nSmoke assertions seeded:\n";
         echo "- 3 simultaneous bookings across 3 trainer lanes at 14:00 UTC.\n";
         echo "- 2 bookings at 14:15 UTC.\n";
-        echo "- 1 queued student behind the full first trainer slot.\n";
+        echo '- extra booking into the full first trainer slot: ' . var_export($result['fullslotrejection']['result'], true) .
+            '; reason=' . (string)$result['fullslotrejection']['reason'] . "\n";
         echo "- 3 different lab grades projected to 3 distinct grade items.\n";
         echo '- different-lab non-overlap booking: ' . var_export($result['multilab']['secondresult'], true) .
             '; reason=' . (string)$result['multilab']['secondreason'] . "\n";

@@ -85,12 +85,8 @@ $scalar = static function(string $sql, array $params = []) use ($DB): int {
 echo "Lab Defence R23 runtime health check\n";
 echo "Course: {$course->shortname} (id={$course->id})\n";
 echo "Lab Defence: {$labdefence->name} (id={$labdefence->id}, cmid={$cm->id})\n";
-echo 'Mode: ' . (!empty($labdefence->labdefencemode) ? 'Lab Defence' : 'classic Lab Defence') . "\n\n";
-
-if (empty($labdefence->labdefencemode)) {
-    $warn('Lab Defence mode is disabled; Lab Defence-specific checks are skipped.');
-} else {
-    $ok('Lab Defence mode is enabled.');
+echo "Mode: standalone Lab Defence\n\n";
+$ok('Standalone Lab Defence schema is active.');
 
     $labs = labitem_manager::get_all((int)$labdefence->id, false);
     if (!$labs) {
@@ -107,18 +103,10 @@ if (empty($labdefence->labdefencemode)) {
           WHERE s.labdefenceid = :labdefenceid AND (a.labitemid IS NULL OR li.id IS NULL)',
         ['labdefenceid' => $labdefenceid]
     );
-    $badqueuelabs = $scalar(
-        'SELECT COUNT(1)
-           FROM {labdefence_slot_queues} q
-           JOIN {labdefence_slots} s ON s.id = q.slotid
-      LEFT JOIN {labdefence_labitems} li ON li.id = q.labitemid AND li.labdefenceid = s.labdefenceid
-          WHERE s.labdefenceid = :labdefenceid AND (q.labitemid IS NULL OR li.id IS NULL)',
-        ['labdefenceid' => $labdefenceid]
-    );
-    if ($badappointmentlabs || $badqueuelabs) {
-        $fail("Invalid lab identity: appointments={$badappointmentlabs}, queue={$badqueuelabs}.");
+    if ($badappointmentlabs) {
+        $fail("Invalid lab identity: appointments={$badappointmentlabs}.");
     } else {
-        $ok('All appointments/queue rows reference a laboratory from this Lab Defence.');
+        $ok('All appointments reference a laboratory from this Lab Defence.');
     }
 
     $orphanvariants = $scalar(
@@ -142,16 +130,8 @@ if (empty($labdefence->labdefencemode)) {
           WHERE s.labdefenceid = :labdefenceid AND a.labvariantid IS NOT NULL AND v.id IS NULL',
         ['labdefenceid' => $labdefenceid]
     );
-    $badqueuevariants = $scalar(
-        'SELECT COUNT(1)
-           FROM {labdefence_slot_queues} q
-           JOIN {labdefence_slots} s ON s.id = q.slotid
-      LEFT JOIN {labdefence_labvariants} v ON v.id = q.labvariantid AND v.labitemid = q.labitemid
-          WHERE s.labdefenceid = :labdefenceid AND q.labvariantid IS NOT NULL AND v.id IS NULL',
-        ['labdefenceid' => $labdefenceid]
-    );
-    if ($badappointmentvariants || $badqueuevariants) {
-        $fail("Captured report level does not belong to the logical lab: appointments={$badappointmentvariants}, queue={$badqueuevariants}.");
+    if ($badappointmentvariants) {
+        $fail("Captured report level does not belong to the logical lab: appointments={$badappointmentvariants}.");
     } else {
         $ok('Captured report levels belong to their logical laboratories.');
     }
@@ -333,7 +313,6 @@ if (empty($labdefence->labdefencemode)) {
             $ok('Individual graded appointments match Gradebook raw grades.');
         }
     }
-}
 
 echo "\n";
 if ($fails) {
