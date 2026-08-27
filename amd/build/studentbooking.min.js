@@ -13,15 +13,57 @@ define(['jquery', 'core/modal_save_cancel', 'core/str', 'core/notification'],
     function($, ModalSaveCancel, Str, Notification) {
         'use strict';
 
-        const findInterval = (config, starttime, duration) => {
+        const findIntervals = (config, rawkeys) => {
+            const keys = new Set(String(rawkeys || '').split(',').map(key => key.trim()).filter(Boolean));
+            if (!keys.size) {
+                return [];
+            }
+            const result = [];
             for (const day of (config.agenda || [])) {
                 for (const slot of (day.slots || [])) {
-                    if (parseInt(slot.starttime, 10) === starttime && parseInt(slot.duration, 10) === duration) {
-                        return slot;
+                    const key = String(slot.intervalkey || (String(slot.starttime) + ':' + String(slot.duration)));
+                    if (keys.has(key)) {
+                        result.push(slot);
                     }
                 }
             }
-            return null;
+            result.sort((a, b) => parseInt(a.starttime, 10) - parseInt(b.starttime, 10) ||
+                parseInt(a.duration, 10) - parseInt(b.duration, 10));
+            return result;
+        };
+
+        const availableChoices = (intervals, selectedTeachers) => {
+            const seen = new Set();
+            const result = [];
+            (intervals || []).forEach(interval => {
+                (interval.options || []).forEach(option => {
+                    const teacherid = parseInt(option.teacherid || 0, 10);
+                    if (!option.free || teacherid <= 0 || (selectedTeachers && !selectedTeachers.has(teacherid))) {
+                        return;
+                    }
+                    const key = String(option.slotid) + ':' + String(teacherid);
+                    if (seen.has(key)) {
+                        return;
+                    }
+                    seen.add(key);
+                    result.push({interval: interval, option: option});
+                });
+            });
+            return result;
+        };
+
+        const choiceTeacherSummary = choices => {
+            const names = [];
+            (choices || []).forEach(choice => {
+                const name = String(choice.option.teacher || '').trim();
+                if (name && !names.includes(name)) {
+                    names.push(name);
+                }
+            });
+            if (!names.length) {
+                return '';
+            }
+            return names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '');
         };
 
         const postAction = (config, fields) => {
@@ -151,6 +193,113 @@ define(['jquery', 'core/modal_save_cancel', 'core/str', 'core/notification'],
             }
         };
 
+        const initDensity = (root, cmid) => {
+            const compact = root.querySelector('[data-region="availability-matrix-compact"]');
+            const detailed = root.querySelector('[data-region="availability-matrix-detailed"]');
+            const compactButton = root.querySelector('[data-action="density-compact"]');
+            const detailedButton = root.querySelector('[data-action="density-detailed"]');
+            if (!compact || !detailed || !compactButton || !detailedButton) {
+                return;
+            }
+            const storageKey = 'mod_labdefence_student_density_' + cmid;
+            const setDensity = density => {
+                const isDetailed = density === 'detailed';
+                compact.hidden = isDetailed;
+                detailed.hidden = !isDetailed;
+                compactButton.classList.toggle('is-active', !isDetailed);
+                detailedButton.classList.toggle('is-active', isDetailed);
+                try {
+                    window.sessionStorage.setItem(storageKey, isDetailed ? 'detailed' : 'compact');
+                } catch (e) {
+                    // Storage is an enhancement only.
+                }
+            };
+            compactButton.addEventListener('click', () => setDensity('compact'));
+            detailedButton.addEventListener('click', () => setDensity('detailed'));
+            let initial = 'compact';
+            try {
+                initial = window.sessionStorage.getItem(storageKey) || 'compact';
+            } catch (e) {
+                initial = 'compact';
+            }
+            setDensity(initial === 'detailed' ? 'detailed' : 'compact');
+        };
+
+        const initTeacherFilter = (root, cmid, config, strings) => {
+            const wrapper = root.querySelector('[data-region="teacher-filter"]');
+            const all = wrapper && wrapper.querySelector('[data-action="teacher-filter-all"]');
+            const options = wrapper ? Array.from(wrapper.querySelectorAll('[data-action="teacher-filter-option"]')) : [];
+            const label = wrapper && wrapper.querySelector('[data-region="teacher-filter-label"]');
+            const storageKey = 'mod_labdefence_student_teachers_' + cmid;
+            let selected = null;
+
+            const allIds = options.map(option => parseInt(option.value, 10)).filter(id => id > 0);
+            const readSelected = () => new Set(options.filter(option => option.checked)
+                .map(option => parseInt(option.value, 10)).filter(id => id > 0));
+
+            const updateButtons = () => {
+                selected = readSelected();
+                if (all) {
+                    all.checked = selected.size === allIds.length;
+                    all.indeterminate = selected.size > 0 && selected.size < allIds.length;
+                }
+                if (label) {
+                    label.textContent = selected.size === allIds.length
+                        ? strings.filterAll
+                        : strings.filterSelected.replace('{$a}', String(selected.size));
+                }
+                root.querySelectorAll('[data-action="choose-time"]').forEach(button => {
+                    if (button.dataset.bookable !== '1') {
+                        return;
+                    }
+                    const intervals = findIntervals(config, button.dataset.intervalKeys);
+                    const choices = availableChoices(intervals, selected);
+                    const visible = choices.length > 0;
+                    button.disabled = !visible;
+                    button.classList.toggle('is-filtered-out', !visible);
+                    const optionLabel = button.querySelector('[data-region="slot-option-label"]');
+                    if (optionLabel && visible) {
+                        if (choices.length === 1 && intervals.length === 1) {
+                            optionLabel.textContent = intervals[0].availablelabel ||
+                                strings.optionsCount.replace('{$a}', '1');
+                        } else {
+                            optionLabel.textContent = strings.optionsCount.replace('{$a}', String(choices.length));
+                        }
+                    }
+                    const teacherSummary = button.querySelector('[data-region="slot-teacher-summary"]');
+                    if (teacherSummary) {
+                        teacherSummary.textContent = visible ? choiceTeacherSummary(choices) : '';
+                    }
+                });
+                try {
+                    window.sessionStorage.setItem(storageKey, JSON.stringify(Array.from(selected)));
+                } catch (e) {
+                    // Storage is optional.
+                }
+            };
+
+            if (!wrapper || !options.length) {
+                return {getSelected: () => null};
+            }
+
+            try {
+                const stored = JSON.parse(window.sessionStorage.getItem(storageKey) || 'null');
+                if (Array.isArray(stored)) {
+                    const wanted = new Set(stored.map(id => parseInt(id, 10)));
+                    options.forEach(option => { option.checked = wanted.has(parseInt(option.value, 10)); });
+                }
+            } catch (e) {
+                // Default is all teachers.
+            }
+            all.addEventListener('change', () => {
+                options.forEach(option => { option.checked = all.checked; });
+                updateButtons();
+            });
+            options.forEach(option => option.addEventListener('change', updateButtons));
+            updateButtons();
+            return {getSelected: () => selected};
+        };
+
         const init = async(cmid, config) => {
             const root = document.querySelector('[data-region="lab-student-page"]');
             if (!root) {
@@ -172,13 +321,20 @@ define(['jquery', 'core/modal_save_cancel', 'core/str', 'core/notification'],
                 {key: 'labtimeconflict', component: 'labdefence'},
                 {key: 'labcommenttoggle', component: 'labdefence'},
                 {key: 'confirm', component: 'moodle'},
+                {key: 'laboptionscount', component: 'labdefence'},
+                {key: 'labteacherfilterall', component: 'labdefence'},
+                {key: 'labteacherfilterselected', component: 'labdefence'},
             ]);
             const strings = {
                 bookingtitle: values[0], reregistertitle: values[1], chooseTeacher: values[2],
                 comment: values[3], commentPlaceholder: values[4], register: values[5],
                 reregister: values[6], unavailable: values[7], activeLab: values[8], conflict: values[9],
-                commenttoggle: values[10], confirm: values[11],
+                commenttoggle: values[10], confirm: values[11], optionsCount: values[12],
+                filterAll: values[13], filterSelected: values[14],
             };
+
+            initDensity(root, cmid);
+            const teacherFilter = initTeacherFilter(root, cmid, config, strings);
 
             root.querySelectorAll('form[data-confirm-action="cancel"]').forEach(form => {
                 form.addEventListener('submit', event => {
@@ -188,19 +344,25 @@ define(['jquery', 'core/modal_save_cancel', 'core/str', 'core/notification'],
                 });
             });
 
-            const openBooking = async interval => {
-                if (!interval || !interval.canbook) {
+            const openBooking = async intervals => {
+                intervals = (intervals || []).filter(interval => interval && interval.canbook);
+                if (!intervals.length) {
                     return;
                 }
                 const selectedLabId = parseInt(config.selectedlabid || 0, 10);
                 const isReregister = parseInt(config.reregisterappointmentid || 0, 10) > 0;
                 const body = $('<div>', {class: 'labdefence-lab-booking-modal'});
+                const firstInterval = intervals[0];
+                const summaryText = intervals.length === 1
+                    ? firstInterval.datelabel + ' · ' + firstInterval.timelabel
+                    : firstInterval.datelabel + ' · ' + strings.optionsCount.replace('{$a}', String(
+                        availableChoices(intervals, teacherFilter.getSelected()).length));
                 $('<div>', {class: 'labdefence-lab-booking-summary'})
                     .append($('<strong>').text(config.selectedlabname || ''))
-                    .append($('<span>', {class: 'labdefence-lab-meta'}).text(interval.datelabel + ' · ' + interval.timelabel))
+                    .append($('<span>', {class: 'labdefence-lab-meta'}).text(summaryText))
                     .appendTo(body);
 
-                const concrete = (interval.options || []).filter(option => option.free && parseInt(option.teacherid || 0, 10) > 0);
+                const concrete = availableChoices(intervals, teacherFilter.getSelected());
                 if (!concrete.length) {
                     Notification.alert(isReregister ? strings.reregistertitle : strings.bookingtitle, strings.unavailable);
                     return;
@@ -215,13 +377,16 @@ define(['jquery', 'core/modal_save_cancel', 'core/str', 'core/notification'],
                     chosen = value;
                 };
 
-                concrete.forEach((option, index) => {
+                concrete.forEach((choice, index) => {
+                    const option = choice.option;
+                    const interval = choice.interval;
                     const card = $('<button>', {
                         type: 'button', class: 'labdefence-lab-choice', role: 'radio', 'aria-checked': 'false'
                     });
                     $('<span>', {class: 'labdefence-lab-choice-title'}).text(option.teacher).appendTo(card);
-                    if (option.location) {
-                        $('<span>', {class: 'labdefence-lab-choice-subtitle'}).text(option.location).appendTo(card);
+                    const subtitle = [interval.timelabel, option.location].filter(Boolean).join(' · ');
+                    if (subtitle) {
+                        $('<span>', {class: 'labdefence-lab-choice-subtitle'}).text(subtitle).appendTo(card);
                     }
                     const value = {
                         slotid: parseInt(option.slotid, 10),
@@ -285,8 +450,7 @@ define(['jquery', 'core/modal_save_cancel', 'core/str', 'core/notification'],
 
             root.querySelectorAll('[data-action="choose-time"]').forEach(button => {
                 button.addEventListener('click', () => {
-                    openBooking(findInterval(config, parseInt(button.dataset.starttime || 0, 10),
-                        parseInt(button.dataset.duration || 0, 10)));
+                    openBooking(findIntervals(config, button.dataset.intervalKeys));
                 });
             });
         };

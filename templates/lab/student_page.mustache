@@ -71,6 +71,36 @@
             </div>
         </div>
 
+        <div class="labdefence-lab-availability-controls">
+            {{#hasavailabilityteachers}}
+            <details class="labdefence-lab-teacher-filter" data-region="teacher-filter">
+                <summary class="labdefence-lab-button labdefence-lab-button--secondary">
+                    <span>{{#str}}labteacherfilterlabel, labdefence{{/str}}</span>
+                    <strong data-region="teacher-filter-label">{{#str}}labteacherfilterall, labdefence{{/str}}</strong>
+                </summary>
+                <div class="labdefence-lab-teacher-filter-panel">
+                    <label class="labdefence-lab-teacher-filter-option labdefence-lab-teacher-filter-option--all">
+                        <input type="checkbox" data-action="teacher-filter-all" checked>
+                        <span>{{#str}}labteacherfilterallteachers, labdefence{{/str}}</span>
+                    </label>
+                    <div class="labdefence-lab-teacher-filter-list">
+                        {{#availabilityteachers}}
+                        <label class="labdefence-lab-teacher-filter-option">
+                            <input type="checkbox" data-action="teacher-filter-option" value="{{id}}" checked>
+                            <span>{{name}}</span>
+                        </label>
+                        {{/availabilityteachers}}
+                    </div>
+                </div>
+            </details>
+            {{/hasavailabilityteachers}}
+            <div class="labdefence-lab-density-switch" role="group" aria-label="{{#str}}labdensitylabel, labdefence{{/str}}">
+                <span class="labdefence-lab-density-label">{{#str}}labdensitylabel, labdefence{{/str}}</span>
+                <button type="button" class="labdefence-lab-button labdefence-lab-button--secondary is-active" data-action="density-compact">{{#str}}labdensitycompact, labdefence{{/str}}</button>
+                <button type="button" class="labdefence-lab-button labdefence-lab-button--secondary" data-action="density-detailed">{{#str}}labdensitydetailed, labdefence{{/str}}</button>
+            </div>
+        </div>
+
         <nav class="labdefence-lab-date-nav" aria-label="{{#str}}labdatenavigation, labdefence{{/str}}">
             {{#hasprevweek}}<a class="labdefence-lab-button labdefence-lab-button--secondary" href="{{prevweekurl}}" aria-label="{{#str}}labpreviousweek, labdefence{{/str}}">‹</a>{{/hasprevweek}}
             {{^hasprevweek}}<span class="labdefence-lab-button labdefence-lab-button--secondary is-disabled" aria-hidden="true">‹</span>{{/hasprevweek}}
@@ -112,34 +142,70 @@
 
         <div data-region="availability-table">
             {{#hasmatrix}}
-            <div class="labdefence-lab-slot-table-wrap">
-                <table class="labdefence-lab-slot-table">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="labdefence-lab-slot-table-time">{{#str}}labtabletime, labdefence{{/str}}</th>
-                            {{#matrixdates}}<th scope="col"><span>{{weekday}}</span><small>{{day}}</small></th>{{/matrixdates}}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {{#matrixrows}}
-                        <tr>
-                            <th scope="row" class="labdefence-lab-slot-table-time">{{timelabel}}</th>
-                            {{#cells}}
-                            <td class="{{#currentappointment}}is-current-appointment{{/currentappointment}}{{#conflict}}is-booked-time{{/conflict}}{{^hasinterval}}is-empty{{/hasinterval}}">
-                                {{#hasinterval}}
-                                <button type="button" class="labdefence-lab-slot-cell {{#canbook}}is-available{{/canbook}}{{#currentappointment}}is-current-appointment{{/currentappointment}}{{#conflict}}is-booked-time{{/conflict}}"
-                                        data-action="choose-time" data-starttime="{{starttime}}" data-duration="{{duration}}"
-                                        {{^canbook}}disabled{{/canbook}}>
-                                    {{availablelabel}}
-                                </button>
-                                {{/hasinterval}}
-                                {{^hasinterval}}<span class="labdefence-lab-slot-cell is-empty" aria-label="{{availablelabel}}">—</span>{{/hasinterval}}
-                            </td>
-                            {{/cells}}
-                        </tr>
-                        {{/matrixrows}}
-                    </tbody>
-                </table>
+            <div data-region="availability-matrix-compact">
+                <div class="labdefence-lab-slot-table-wrap labdefence-lab-slot-table-wrap--compact">
+                    <table class="labdefence-lab-slot-table labdefence-lab-slot-table--compact">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="labdefence-lab-slot-table-time">{{#str}}labtabletime, labdefence{{/str}}</th>
+                                {{#matrixdates}}<th scope="col"><span>{{weekday}}</span><small>{{day}}</small></th>{{/matrixdates}}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#matrixcompactrows}}
+                            <tr>
+                                <th scope="row" class="labdefence-lab-slot-table-time">{{timelabel}}</th>
+                                {{#cells}}
+                                <td class="{{#currentappointment}}is-current-appointment{{/currentappointment}}{{#conflict}}is-booked-time{{/conflict}}{{^hasinterval}}is-empty{{/hasinterval}}">
+                                    {{#hasinterval}}
+                                    <button type="button" class="labdefence-lab-slot-cell {{#canbook}}is-available{{/canbook}}{{#currentappointment}}is-current-appointment{{/currentappointment}}{{#conflict}}is-booked-time{{/conflict}}"
+                                            data-action="choose-time" data-interval-keys="{{intervalkeys}}" data-bookable="{{#canbook}}1{{/canbook}}{{^canbook}}0{{/canbook}}"
+                                            {{^canbook}}disabled{{/canbook}}>
+                                        <span data-region="slot-option-label">{{optionlabel}}</span>
+                                        <small data-region="slot-teacher-summary">{{teachersummary}}</small>
+                                    </button>
+                                    {{/hasinterval}}
+                                    {{^hasinterval}}<span class="labdefence-lab-slot-cell is-empty" aria-label="{{availablelabel}}">·</span>{{/hasinterval}}
+                                </td>
+                                {{/cells}}
+                            </tr>
+                            {{/matrixcompactrows}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div data-region="availability-matrix-detailed" hidden>
+                <div class="labdefence-lab-slot-table-wrap labdefence-lab-slot-table-wrap--detailed">
+                    <table class="labdefence-lab-slot-table labdefence-lab-slot-table--detailed">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="labdefence-lab-slot-table-time">{{#str}}labtabletime, labdefence{{/str}}</th>
+                                {{#matrixdates}}<th scope="col"><span>{{weekday}}</span><small>{{day}}</small></th>{{/matrixdates}}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{#matrixrows}}
+                            <tr>
+                                <th scope="row" class="labdefence-lab-slot-table-time">{{timelabel}}</th>
+                                {{#cells}}
+                                <td class="{{#currentappointment}}is-current-appointment{{/currentappointment}}{{#conflict}}is-booked-time{{/conflict}}{{^hasinterval}}is-empty{{/hasinterval}}">
+                                    {{#hasinterval}}
+                                    <button type="button" class="labdefence-lab-slot-cell {{#canbook}}is-available{{/canbook}}{{#currentappointment}}is-current-appointment{{/currentappointment}}{{#conflict}}is-booked-time{{/conflict}}"
+                                            data-action="choose-time" data-interval-keys="{{intervalkeys}}" data-bookable="{{#canbook}}1{{/canbook}}{{^canbook}}0{{/canbook}}"
+                                            {{^canbook}}disabled{{/canbook}}>
+                                        <span data-region="slot-option-label">{{optionlabel}}</span>
+                                        <small data-region="slot-teacher-summary">{{teachersummary}}</small>
+                                    </button>
+                                    {{/hasinterval}}
+                                    {{^hasinterval}}<span class="labdefence-lab-slot-cell is-empty" aria-label="{{availablelabel}}">·</span>{{/hasinterval}}
+                                </td>
+                                {{/cells}}
+                            </tr>
+                            {{/matrixrows}}
+                        </tbody>
+                    </table>
+                </div>
             </div>
             {{/hasmatrix}}
             {{^hasmatrix}}
@@ -171,10 +237,13 @@
                 <div class="labdefence-lab-agenda-list">
                     {{#slots}}
                     <button type="button" class="labdefence-lab-agenda-row {{^canbook}}is-full{{/canbook}} {{#currentappointment}}is-booked-time{{/currentappointment}} {{#conflict}}is-booked-time{{/conflict}}"
-                            data-action="choose-time" data-starttime="{{starttime}}" data-duration="{{duration}}"
+                            data-action="choose-time" data-interval-keys="{{intervalkeys}}" data-bookable="{{#canbook}}1{{/canbook}}{{^canbook}}0{{/canbook}}"
                             {{^canbook}}disabled{{/canbook}}>
                         <span class="labdefence-lab-agenda-time">{{timelabel}}</span>
-                        <span class="labdefence-lab-badge {{#canbook}}labdefence-lab-badge--success{{/canbook}}{{#currentappointment}}labdefence-lab-badge--info{{/currentappointment}}{{#conflict}}labdefence-lab-badge--info{{/conflict}}{{^canbook}}{{^conflict}}{{^currentappointment}}labdefence-lab-badge--neutral{{/currentappointment}}{{/conflict}}{{/canbook}}">{{availablelabel}}</span>
+                        <span class="labdefence-lab-agenda-option">
+                            <span class="labdefence-lab-badge {{#canbook}}labdefence-lab-badge--success{{/canbook}}{{#currentappointment}}labdefence-lab-badge--info{{/currentappointment}}{{#conflict}}labdefence-lab-badge--info{{/conflict}}{{^canbook}}{{^conflict}}{{^currentappointment}}labdefence-lab-badge--neutral{{/currentappointment}}{{/conflict}}{{/canbook}}" data-region="slot-option-label">{{optionlabel}}</span>
+                            <small data-region="slot-teacher-summary">{{teachersummary}}</small>
+                        </span>
                         <span class="labdefence-lab-chevron" aria-hidden="true"></span>
                     </button>
                     {{/slots}}
