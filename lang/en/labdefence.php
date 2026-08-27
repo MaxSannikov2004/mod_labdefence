@@ -744,7 +744,7 @@ $string['managemeetingresources'] = 'Manage meeting resources';
 $string['grid_mentor_choose'] = 'Choose a mentor…';
 $string['schedulemanage'] = 'Schedule';
 $string['scheduleweek'] = 'Week summary';
-$string['scheduleday'] = 'Day × trainers';
+$string['scheduleday'] = 'Trainer schedule';
 $string['scheduleagenda'] = 'List';
 $string['scheduleperiodfrom'] = 'Start date';
 $string['scheduleperiodto'] = 'End date';
@@ -1199,3 +1199,39 @@ $string['labopenreport'] = 'Open report';
 $string['labcurrentreportlevel'] = 'The reports currently resolve to level: {$a}';
 $string['privacy:metadata:labdefence_slot_appointments:labvariantid'] = 'The automatically detected report level captured for this defence.';
 $string['restorelabvariantmappingmissing'] = 'The linked laboratory level ({$a}) could not be restored.';
+
+$string['scheduledayhelp'] = 'Choose a weekday or a date in the calendar. The table below shows the selected day while the counters give a quick view of the whole week.';
+
+$string['schedulepreviousweek'] = 'Previous week';
+
+$string['schedulenextweek'] = 'Next week';
+
+$string['schedulepickdate'] = 'Choose date';
+
+$string['scheduleweekpicker'] = 'Days in the selected week';
+
+$string['scheduleslotcountshort'] = 'slots: {$a}';
+
+$string['scheduleemptyday'] = 'There are no slots on {$a}. Choose another day in the week strip or pick a date from the calendar.';
+
+$string['plannerexistingdetails'] = 'Availability details';
+
+$string['plannerexistingteachers'] = 'Trainers: {$a}';
+
+$string['plannerexistingcount'] = 'Slots in range: {$a}';
+
+$string['plannerexistinglocation'] = 'Location: {$a}';
+
+$string['plannerexistingdates'] = 'Dates: {$a}';
+
+$string['planneroverlap'] = 'Overlap';
+
+$string['planneroverlapdetail'] = 'The selected time overlaps existing slots for the selected trainer.';
+
+$string['labitemspageintro'] = 'Configure laboratory work, maximum grades and report links. The grade item number remains a stable internal identifier.';
+
+$string['meetingresourcespageintro'] = 'Save rooms and persistent online meeting links once, then reuse them when creating schedules.';
+
+$string['plannercalendarbusy'] = 'Busy in calendar';
+
+$string['plannercalendarbusydetail'] = 'The selected trainer already has another Moodle calendar event at this time. The event title is hidden; check the trainer timetable before creating slots.';

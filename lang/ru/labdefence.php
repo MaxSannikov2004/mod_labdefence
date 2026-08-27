@@ -202,7 +202,7 @@ $string['managemeetingresources'] = 'Управлять местами пров�
 $string['grid_mentor_choose'] = 'Выберите ментора…';
 $string['schedulemanage'] = 'Расписание';
 $string['scheduleweek'] = 'Неделя';
-$string['scheduleday'] = 'День × преподаватели';
+$string['scheduleday'] = 'Расписание преподавателей';
 $string['scheduleagenda'] = 'Список';
 $string['scheduleperiodfrom'] = 'Дата начала';
 $string['scheduleperiodto'] = 'Дата окончания';
@@ -663,3 +663,39 @@ $string['labopenreport'] = 'Открыть отчёт';
 $string['labcurrentreportlevel'] = 'Сейчас по отчётам определяется уровень: {$a}';
 $string['privacy:metadata:labdefence_slot_appointments:labvariantid'] = 'Автоматически определённый уровень отчёта, зафиксированный для этой защиты.';
 $string['restorelabvariantmappingmissing'] = 'Не удалось восстановить связанный уровень лабораторной ({$a}).';
+
+$string['scheduledayhelp'] = 'Выберите день недели или дату в календаре. Таблица ниже показывает выбранный день, а счётчики помогают быстро увидеть загрузку всей недели.';
+
+$string['schedulepreviousweek'] = 'Предыдущая неделя';
+
+$string['schedulenextweek'] = 'Следующая неделя';
+
+$string['schedulepickdate'] = 'Выбрать дату';
+
+$string['scheduleweekpicker'] = 'Дни выбранной недели';
+
+$string['scheduleslotcountshort'] = 'слотов: {$a}';
+
+$string['scheduleemptyday'] = 'На {$a} слотов нет. Выберите другой день на полосе недели или дату в календаре.';
+
+$string['plannerexistingdetails'] = 'Информация о занятости';
+
+$string['plannerexistingteachers'] = 'Преподаватели: {$a}';
+
+$string['plannerexistingcount'] = 'Слотов в диапазоне: {$a}';
+
+$string['plannerexistinglocation'] = 'Место: {$a}';
+
+$string['plannerexistingdates'] = 'Даты: {$a}';
+
+$string['planneroverlap'] = 'Наложение';
+
+$string['planneroverlapdetail'] = 'Выбранное время пересекается с уже созданными слотами выбранного преподавателя.';
+
+$string['labitemspageintro'] = 'Настройте лабораторные работы, максимальный балл и связь с отчётами. Номер элемента оценки остаётся стабильным внутренним идентификатором.';
+
+$string['meetingresourcespageintro'] = 'Сохраните аудитории и постоянные ссылки на онлайн-встречи, чтобы использовать их при создании расписания.';
+
+$string['plannercalendarbusy'] = 'Занято в календаре';
+
+$string['plannercalendarbusydetail'] = 'У выбранного преподавателя в это время уже есть другое событие Moodle. Название события скрыто; проверьте расписание преподавателя перед созданием слотов.';

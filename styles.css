@@ -3942,3 +3942,282 @@ body.path-mod-labdefence.labdefence-labdefence-wide-page #region-main {
         align-self: flex-start;
     }
 }
+
+/* R23.9.1 schedule clarity and coordinator settings polish. */
+.path-mod-labdefence .labdefence-planner-block--existing {
+    display: grid;
+    align-content: center;
+    gap: .08rem;
+    border: 1px solid #C3C9D2 !important;
+    cursor: help;
+    pointer-events: auto;
+}
+.path-mod-labdefence .labdefence-planner-block--existing:hover,
+.path-mod-labdefence .labdefence-planner-block--existing:focus-visible {
+    z-index: 5;
+    background: #D7DCE4;
+    border-color: #9AA4B2 !important;
+    outline: 2px solid rgba(24, 70, 199, .18);
+    outline-offset: -2px;
+}
+.path-mod-labdefence .labdefence-planner-existing-primary {
+    overflow: hidden;
+    font-weight: 750;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.path-mod-labdefence .labdefence-planner-existing-secondary {
+    overflow: hidden;
+    color: #4B5563;
+    font-size: .6rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.path-mod-labdefence .labdefence-planner-existing-details {
+    display: grid;
+    gap: .45rem;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    font-size: .82rem;
+    line-height: 1.25rem;
+}
+.path-mod-labdefence .labdefence-planner-block--new.has-conflict {
+    box-shadow: 0 0 0 2px #B54708 inset, 0 2px 5px rgba(62, 48, 137, .2);
+}
+.path-mod-labdefence .labdefence-planner-overlap-badge {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: .18rem;
+    padding: .08rem .3rem;
+    overflow: hidden;
+    color: #7A2E0E;
+    background: #FFF1E8;
+    border-radius: 999px;
+    font-size: .58rem;
+    font-weight: 800;
+    line-height: .85rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.path-mod-labdefence .labdefence-teacher-week-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin: 0 0 .75rem;
+}
+.path-mod-labdefence .labdefence-teacher-week-actions,
+.path-mod-labdefence .labdefence-teacher-date-picker {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+}
+.path-mod-labdefence .labdefence-teacher-date-input {
+    width: 10.5rem;
+    min-height: 36px;
+}
+.path-mod-labdefence .labdefence-teacher-week-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(6.5rem, 1fr));
+    gap: .45rem;
+    margin: 0 0 .85rem;
+    overflow-x: auto;
+    padding-bottom: .15rem;
+}
+.path-mod-labdefence .labdefence-teacher-week-day {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+        "name date"
+        "count count";
+    gap: .1rem .4rem;
+    min-width: 6.5rem;
+    padding: .55rem .65rem;
+    color: var(--labdefence-color-text, #333);
+    background: var(--labdefence-color-surface, #fff);
+    border: 1px solid var(--labdefence-color-border, #E7E7E7);
+    border-radius: var(--labdefence-radius-md, 10px);
+    text-decoration: none;
+}
+.path-mod-labdefence .labdefence-teacher-week-day:hover,
+.path-mod-labdefence .labdefence-teacher-week-day:focus-visible {
+    color: var(--labdefence-color-primary, #1846C7);
+    border-color: var(--labdefence-color-primary-mid, #C8D3F2);
+    text-decoration: none;
+    outline: none;
+}
+.path-mod-labdefence .labdefence-teacher-week-day.is-active {
+    color: var(--labdefence-color-primary, #1846C7);
+    background: #F4F7FF;
+    border-color: var(--labdefence-color-primary, #1846C7);
+    box-shadow: 0 0 0 1px var(--labdefence-color-primary, #1846C7) inset;
+}
+.path-mod-labdefence .labdefence-teacher-week-day.is-today:not(.is-active) {
+    border-color: var(--labdefence-color-primary-mid, #C8D3F2);
+}
+.path-mod-labdefence .labdefence-teacher-week-dayname {
+    grid-area: name;
+    font-size: .78rem;
+    font-weight: 750;
+    text-transform: capitalize;
+}
+.path-mod-labdefence .labdefence-teacher-week-date {
+    grid-area: date;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    font-size: .75rem;
+}
+.path-mod-labdefence .labdefence-teacher-week-count {
+    grid-area: count;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    font-size: .68rem;
+}
+
+.path-mod-labdefence .labdefence-admin-page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: .25rem 0 1.25rem;
+}
+.path-mod-labdefence .labdefence-admin-page-head-copy {
+    min-width: 0;
+}
+.path-mod-labdefence .labdefence-admin-page-title,
+.path-mod-labdefence .labdefence-admin-section-title {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    margin: 0;
+    color: var(--labdefence-color-text, #333);
+    font-weight: 750;
+}
+.path-mod-labdefence .labdefence-admin-page-title {
+    font-size: 1.55rem;
+    line-height: 2rem;
+}
+.path-mod-labdefence .labdefence-admin-section-title {
+    margin-bottom: 1rem;
+    font-size: 1.05rem;
+    line-height: 1.5rem;
+}
+.path-mod-labdefence .labdefence-admin-page-title .icon,
+.path-mod-labdefence .labdefence-admin-section-title .icon {
+    margin: 0;
+    color: var(--labdefence-color-primary, #1846C7);
+}
+.path-mod-labdefence .labdefence-admin-page-intro {
+    max-width: 58rem;
+    margin-top: .35rem;
+    color: var(--labdefence-color-text-secondary, #5C5C5C);
+    font-size: .88rem;
+    line-height: 1.35rem;
+}
+.path-mod-labdefence .labdefence-admin-page-action {
+    flex: 0 0 auto;
+}
+.path-mod-labdefence .labdefence-admin-card {
+    margin-bottom: 1.25rem;
+    background: var(--labdefence-color-surface, #fff);
+    border: 1px solid var(--labdefence-color-border, #E7E7E7);
+    border-radius: var(--labdefence-radius-md, 10px);
+}
+.path-mod-labdefence .labdefence-admin-table-card {
+    overflow-x: auto;
+}
+.path-mod-labdefence .labdefence-admin-table-card .generaltable {
+    margin: 0;
+    border: 0;
+}
+.path-mod-labdefence .labdefence-admin-form-card {
+    max-width: 64rem;
+    padding: 1rem;
+}
+.path-mod-labdefence .labdefence-admin-action {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    margin-right: .75rem;
+    padding: 0;
+    color: var(--labdefence-color-primary, #1846C7);
+    background: transparent;
+    border: 0;
+    font-size: .82rem;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+}
+.path-mod-labdefence .labdefence-admin-action:hover,
+.path-mod-labdefence .labdefence-admin-action:focus-visible {
+    color: #1239A7;
+    text-decoration: underline;
+}
+.path-mod-labdefence .labdefence-admin-action.is-danger {
+    color: var(--labdefence-color-danger, #E02E2E);
+}
+.path-mod-labdefence .labdefence-admin-action .icon {
+    margin: 0;
+}
+.path-mod-labdefence .labdefence-labitems-page .btn-primary,
+.path-mod-labdefence .labdefence-meetingresources-page .btn-primary {
+    color: #fff;
+    background: var(--labdefence-color-primary, #1846C7);
+    border-color: var(--labdefence-color-primary, #1846C7);
+}
+.path-mod-labdefence .labdefence-labitems-page .btn-primary:hover,
+.path-mod-labdefence .labdefence-labitems-page .btn-primary:focus-visible,
+.path-mod-labdefence .labdefence-meetingresources-page .btn-primary:hover,
+.path-mod-labdefence .labdefence-meetingresources-page .btn-primary:focus-visible {
+    background: #1239A7;
+    border-color: #1239A7;
+}
+.path-mod-labdefence .labdefence-labitems-page .btn-secondary,
+.path-mod-labdefence .labdefence-meetingresources-page .btn-secondary {
+    color: var(--labdefence-color-primary, #1846C7);
+    background: #fff;
+    border-color: var(--labdefence-color-primary-mid, #C8D3F2);
+}
+
+@media (max-width: 767.98px) {
+    .path-mod-labdefence .labdefence-teacher-week-toolbar,
+    .path-mod-labdefence .labdefence-admin-page-head {
+        align-items: stretch;
+        flex-direction: column;
+    }
+    .path-mod-labdefence .labdefence-teacher-date-picker {
+        flex-wrap: wrap;
+    }
+    .path-mod-labdefence .labdefence-teacher-week-strip {
+        grid-template-columns: repeat(7, minmax(7rem, 1fr));
+    }
+    .path-mod-labdefence .labdefence-admin-page-action {
+        width: fit-content;
+    }
+}
+.path-mod-labdefence .labdefence-planner-legend .is-calendar-busy {
+    background: repeating-linear-gradient(135deg, #FFF4E5 0, #FFF4E5 4px, #F7C77B 4px, #F7C77B 7px);
+    border: 1px solid #D9A441;
+}
+.path-mod-labdefence .labdefence-planner-block--calendar-busy {
+    z-index: 1;
+    overflow: hidden;
+    min-height: 0;
+    padding: .12rem .3rem;
+    color: #6F4B11;
+    background: repeating-linear-gradient(135deg, rgba(255, 244, 229, .92) 0, rgba(255, 244, 229, .92) 5px,
+        rgba(247, 199, 123, .72) 5px, rgba(247, 199, 123, .72) 8px);
+    border: 1px solid #D9A441;
+    font-size: .61rem;
+    line-height: .85rem;
+    cursor: help;
+}
+.path-mod-labdefence .labdefence-planner-block--calendar-busy:hover,
+.path-mod-labdefence .labdefence-planner-block--calendar-busy:focus-visible {
+    z-index: 4;
+    outline: 2px solid rgba(181, 71, 8, .28);
+    outline-offset: -2px;
+}
+.path-mod-labdefence .labdefence-planner-block--calendar-busy.is-compact {
+    padding: 0;
+}
