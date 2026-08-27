@@ -20,6 +20,14 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/labdefence:manageschedule',
     ],
+    'mod_labdefence_get_trainer_busy_range' => [
+        'classname' => 'mod_labdefence\\external\\get_trainer_busy_range',
+        'methodname' => 'execute',
+        'description' => 'Return privacy-safe Moodle calendar busy ranges for selected Lab Defence trainers.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'mod/labdefence:manageschedule',
+    ],
     'mod_labdefence_preview_slot_batch' => [
         'classname' => 'mod_labdefence\\external\\preview_slot_batch',
         'methodname' => 'execute',

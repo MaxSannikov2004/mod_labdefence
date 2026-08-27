@@ -579,6 +579,38 @@ class schedule_preview_service {
     }
 
     /**
+     * Return privacy-safe busy ranges from trainers' Moodle calendars.
+     *
+     * Event names are deliberately not exposed to the Builder. Coordinators only need
+     * to know that a trainer is busy in a time range; the authoritative Preview still
+     * performs the same collision check before schedule creation.
+     *
+     * @param int[] $trainerids
+     * @return array<int,array{trainerid:int,starttime:int,endtime:int}>
+     */
+    public static function get_external_calendar_busy_ranges(array $trainerids, int $from, int $to,
+            int $labdefenceid): array {
+        $events = self::load_external_calendar_events($trainerids, $from, $to, $labdefenceid);
+        $ranges = [];
+        foreach ($events as $trainerid => $items) {
+            foreach ($items as $event) {
+                $start = (int)$event->timestart;
+                $end = $start + max(1, (int)$event->timeduration);
+                $ranges[] = [
+                    'trainerid' => (int)$trainerid,
+                    'starttime' => $start,
+                    'endtime' => $end,
+                ];
+            }
+        }
+        usort($ranges, static function(array $left, array $right): int {
+            return $left['starttime'] <=> $right['starttime']
+                ?: $left['trainerid'] <=> $right['trainerid'];
+        });
+        return $ranges;
+    }
+
+    /**
      * External calendar conflicts are warnings only; Lab Defence slot collisions are handled separately.
      */
     private static function load_external_calendar_events(array $trainerids, int $from, int $to, int $labdefenceid): array {

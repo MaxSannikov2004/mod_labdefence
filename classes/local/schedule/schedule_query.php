@@ -6,7 +6,7 @@ namespace mod_labdefence\local\schedule;
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Batch data loader for Week, Day × trainers and Agenda staff views.
+ * Batch data loader for Week, trainer schedule and Agenda staff views.
  *
  * @package mod_labdefence
  * @copyright 2026

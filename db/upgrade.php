@@ -1679,5 +1679,11 @@ function xmldb_labdefence_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026082702, 'labdefence');
     }
 
+    if ($oldversion < 2026082703) {
+        // R23.9.1 is a code/UI-only release: clearer planner occupancy, week-aware
+        // trainer schedule navigation, coordinator page polish and HTTP load tooling.
+        upgrade_mod_savepoint(true, 2026082703, 'labdefence');
+    }
+
     return true;
 }
