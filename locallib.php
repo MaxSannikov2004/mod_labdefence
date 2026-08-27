@@ -2840,7 +2840,7 @@ function labdefence_register_appointment($slotid, $groupid = 0, $userid = 0, $se
 
             // Apply the activity-wide standalone booking policy while the logical subject lock is held.
             $labcheck = labdefence_labdefence_validate_booking(
-                $labdefence, $labitemid, $groupid ? null : $userid, $groupid ?: null, 0, $slotrecord
+                $labdefence, $labitemid, $groupid ? null : $userid, $groupid ?: null, $slotrecord, 0
             );
             if (!$labcheck['ok']) {
                 $transaction->allow_commit();

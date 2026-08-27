@@ -336,7 +336,7 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
             \core\session\manager::set_user($student);
             $reason = null;
             $ok = labdefence_register_appointment((int)$target->id, 0, (int)$student->id, false, null,
-                false, false, null, null, $reason, (int)$lab->id);
+                false, false, null, $reason, (int)$lab->id);
             if (!$ok) {
                 throw new RuntimeException('Load booking failed for ' . $student->username . ': ' . (string)$reason);
             }
@@ -364,7 +364,7 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
             \core\session\manager::set_user($student);
             $reason = null;
             $ok = labdefence_register_appointment($slotid, 0, (int)$student->id, false, null,
-                false, false, null, null, $reason, (int)$lab->id);
+                false, false, null, $reason, (int)$lab->id);
             if (!$ok) {
                 throw new RuntimeException('R23 scenario booking failed for user ' . $student->username . ': ' . (string)$reason);
             }
@@ -379,7 +379,7 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
         \core\session\manager::set_user($students[5]);
         $fullreason = null;
         $fullresult = labdefence_register_appointment($fullslotid, 0, (int)$students[5]->id, false, null,
-            false, false, null, null, $fullreason, (int)$labs[5]->id);
+            false, false, null, $fullreason, (int)$labs[5]->id);
         $fullslotrejection = ['result' => $fullresult, 'reason' => $fullreason];
         if ($fullresult) {
             throw new RuntimeException('R23 scenario expected a full slot to reject the extra booking.');
@@ -390,11 +390,11 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
         \core\session\manager::set_user($students[0]);
         $reason = null;
         $second = labdefence_register_appointment($secondslotid, 0, (int)$students[0]->id, false, null,
-            false, false, null, null, $reason, (int)$labs[1]->id);
+            false, false, null, $reason, (int)$labs[1]->id);
         $overlapslotid = r23_slot_id($slots, (int)$trainers[2]->id, $base);
         $overlapreason = null;
         $overlap = labdefence_register_appointment($overlapslotid, 0, (int)$students[0]->id, false, null,
-            false, false, null, null, $overlapreason, (int)$labs[2]->id);
+            false, false, null, $overlapreason, (int)$labs[2]->id);
         $multilab = [
             'secondresult' => $second,
             'secondreason' => $reason,
@@ -435,7 +435,7 @@ function r23_seed_scenario(string $profile, string $password, int $loadtrainers 
             \core\session\manager::set_user($student);
             $reason = null;
             labdefence_register_appointment((int)$slot->id, 0, (int)$student->id, false, null,
-                false, false, null, null, $reason, (int)$lab->id);
+                false, false, null, $reason, (int)$lab->id);
         }
     }
 
