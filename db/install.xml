@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<XMLDB xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" PATH="mod/labdefence/db" VERSION="20260826" COMMENT="XMLDB file for Moodle mod/labdefence" xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
+<XMLDB xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" PATH="mod/labdefence/db" VERSION="20260827" COMMENT="XMLDB file for Moodle mod/labdefence" xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>
     <TABLE NAME="labdefence" COMMENT="Main Lab Defence activity table">
       <FIELDS>
@@ -15,9 +15,7 @@
         <FIELD NAME="alwaysshowdescription" TYPE="int" LENGTH="2" NOTNULL="true" UNSIGNED="true" DEFAULT="0" SEQUENCE="false" />
         <FIELD NAME="relativedeadline" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
         <FIELD NAME="grade" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
-        <FIELD NAME="gradeaggregationmethod" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
         <FIELD NAME="scale" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
-        <FIELD NAME="queue" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Legacy compatibility flag; standalone Lab Defence always keeps this disabled." />
         <FIELD NAME="visibility" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="1" SEQUENCE="false" />
         <FIELD NAME="hidecalendar" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" />
         <FIELD NAME="nocalendareventslotcreation" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" />
@@ -35,12 +33,8 @@
         <FIELD NAME="singleslotprintfield9" TYPE="text" NOTNULL="false" SEQUENCE="false" />
         <FIELD NAME="allowedprofilefieldsprint" TYPE="text" NOTNULL="false" SEQUENCE="false" />
         <FIELD NAME="enableprintslotuserfields" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" />
-        <FIELD NAME="userslotsmin" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="How many slots must be booked by participant" />
-        <FIELD NAME="userslotsmax" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="How many slots can be booked by participant" />
         <FIELD NAME="synchronizegroupmembers" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="Shall slots be synchronized wiht Moodle group member changes" />
         <FIELD NAME="userslotsdailymax" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="How many slots can be booked by one participant per day" />
-        <FIELD NAME="labdefencemode" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Legacy compatibility marker; standalone Lab Defence is always enabled" />
-        <FIELD NAME="labdefencemaxactive" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Maximum active lab defence booking or queue intents per logical subject" />
         <FIELD NAME="labdefenceteacherpolicy" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 any scheduled teacher, 1 only teachers sharing the student Moodle group" />
       </FIELDS>
       <KEYS>
@@ -236,32 +230,6 @@
         <INDEX NAME="slot_appointments_eventid" UNIQUE="false" FIELDS="eventid" />
         <INDEX NAME="slot_appointments_slotuserid" UNIQUE="true" FIELDS="slotid,userid" />
         <INDEX NAME="slot_appointments_slotteacher" UNIQUE="false" FIELDS="slotid,teacherapplicantid" />
-      </INDEXES>
-    </TABLE>
-    <TABLE NAME="labdefence_slot_queues" COMMENT="Legacy queue compatibility tombstone; no new queue rows are created">
-      <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
-        <FIELD NAME="slotid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
-        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
-        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
-        <FIELD NAME="applicantid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
-        <FIELD NAME="eventid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
-        <FIELD NAME="teacherapplicantid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
-        <FIELD NAME="labitemid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Selected laboratory preserved while queued" />
-        <FIELD NAME="labvariantid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Automatically detected report level preserved while queued" />
-      </FIELDS>
-      <KEYS>
-        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
-        <KEY NAME="slot" TYPE="foreign" FIELDS="slotid" REFTABLE="labdefence_slots" REFFIELDS="id" />
-        <KEY NAME="labitem" TYPE="foreign" FIELDS="labitemid" REFTABLE="labdefence_labitems" REFFIELDS="id" />
-        <KEY NAME="labvariant" TYPE="foreign" FIELDS="labvariantid" REFTABLE="labdefence_labvariants" REFFIELDS="id" />
-      </KEYS>
-      <INDEXES>
-        <INDEX NAME="slot_queue_userid" UNIQUE="false" FIELDS="userid" />
-        <INDEX NAME="slot_queue_groupid" UNIQUE="false" FIELDS="groupid" />
-        <INDEX NAME="slot_queue_eventid" UNIQUE="false" FIELDS="eventid" />
-        <INDEX NAME="slot_queue_slotuserid" UNIQUE="true" FIELDS="slotid,userid" />
-        <INDEX NAME="slot_queue_slotteacher" UNIQUE="false" FIELDS="slotid,teacherapplicantid" />
       </INDEXES>
     </TABLE>
     <TABLE NAME="labdefence_slot_trainer" COMMENT="labdefence_slot_trainer n:n table">

@@ -1647,5 +1647,37 @@ function xmldb_labdefence_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026082701, 'labdefence');
     }
 
+    if ($oldversion < 2026082702) {
+        // R23.9 final: remove the compatibility queue schema and Organizer-only fields.
+        // The preceding preview migration already stopped new queue writes; repeat event
+        // cleanup here because an old backup may have been restored after that migration.
+        $queuetable = new xmldb_table('labdefence_slot_queues');
+        if ($dbman->table_exists($queuetable)) {
+            $queueeventids = $DB->get_fieldset_select('labdefence_slot_queues', 'eventid', 'eventid > 0');
+            if ($queueeventids) {
+                [$eventinsql, $eventparams] = $DB->get_in_or_equal(array_map('intval', $queueeventids));
+                $DB->delete_records_select('event', "id {$eventinsql}", $eventparams);
+            }
+            $dbman->drop_table($queuetable);
+        }
+
+        $labdefencetable = new xmldb_table('labdefence');
+        foreach ([
+            'queue',
+            'userslotsmin',
+            'userslotsmax',
+            'gradeaggregationmethod',
+            'labdefencemode',
+            'labdefencemaxactive',
+        ] as $fieldname) {
+            $field = new xmldb_field($fieldname);
+            if ($dbman->field_exists($labdefencetable, $field)) {
+                $dbman->drop_field($labdefencetable, $field);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026082702, 'labdefence');
+    }
+
     return true;
 }
