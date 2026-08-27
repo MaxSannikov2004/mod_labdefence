@@ -1,0 +1,100 @@
+<?php
+// This file is part of mod_labdefence for Moodle - http://moodle.org/
+//
+// It is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// It is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * view_action.php
+ *
+ * @package   mod_labdefence
+ * @author    Andreas Hruska (andreas.hruska@tuwien.ac.at)
+ * @author    Katarzyna Potocka (katarzyna.potocka@tuwien.ac.at)
+ * @author    Thomas Niedermaier (thomas.niedermaier@meduniwien.ac.at)
+ * @author    Andreas Windbichler
+ * @author    Ivan Šakić
+ * @copyright 2014 Academic Moodle Cooperation {@link http://www.academic-moodle-cooperation.org}
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
+require_once(dirname(__FILE__) . '/locallib.php');
+require_once(dirname(__FILE__) . '/view_action_form_delete.php');
+require_once(dirname(__FILE__) . '/view_lib.php');
+
+$mode = optional_param('mode', null, PARAM_INT);
+$action = optional_param('action', null, PARAM_ALPHANUMEXT);
+$slot = optional_param('slot', null, PARAM_INT);
+$slots = labdefence_get_param_slots();
+
+list($cm, $course, $labdefence, $context, $redirecturl) = labdefence_slotpages_header();
+
+$params['limitedwidth'] = labdefence_get_limitedwidth();
+
+require_login($course, false, $cm);
+
+$logurl = 'view_action.php?id=' . $cm->id . '&mode=' . $mode . '&action=' . $action;
+
+require_capability('mod/labdefence:deleteslots', $context);
+
+$infoboxmessage = "";
+if (!$slots) {
+    $infoboxmessage .= $OUTPUT->notification(get_string('message_warning_no_slots_selected', 'labdefence'),
+        'error');
+    redirect($redirecturl);
+}
+
+foreach ($slots as $slotid) {
+    if (!labdefence_user_can_manage_slot((int)$slotid, $context, (int)$labdefence->id)) {
+        throw new moodle_exception('nopermissions', 'error', '', 'delete foreign labdefence slots');
+    }
+}
+
+$mform = new labdefence_delete_slots_form(null, array('id' => $cm->id, 'mode' => $mode, 'slots' => $slots));
+
+if ($data = $mform->get_data()) {
+    $a = new stdClass();
+    if (isset($slots)) {
+        foreach ($slots as $slotid) {
+            if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_NEWGROUPSLOT ||
+                    $labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_NEWGROUPBOOKING) {
+                labdefence_delete_coursegroup(null, $slotid);
+            }
+            labdefence_delete_appointment_slot($slotid);
+        }
+        $a->deleted = count($slots);
+
+        $event = \mod_labdefence\event\slot_deleted::create(array('objectid' => $PAGE->cm->id,
+                'context' => $PAGE->context));
+        $event->trigger();
+
+        if ($a->deleted == 1) {
+            $infoboxmessage .= $OUTPUT->notification(get_string('message_info_slots_deleted_sg', 'labdefence', $a),
+                'success');
+        } else {
+            $infoboxmessage .= $OUTPUT->notification(get_string('message_info_slots_deleted_pl', 'labdefence', $a),
+                'success');
+        }
+    }
+    if ($infoboxmessage) {
+        $SESSION->infoboxmessage = $infoboxmessage;
+    }
+    redirect($redirecturl);
+} else if ($mform->is_cancelled()) {
+    redirect($redirecturl);
+} else {
+    labdefence_display_form($mform, get_string('title_delete', 'labdefence'));
+}
+throw new \coding_exception('If you see this, something went wrong with delete action!');
+
+die;

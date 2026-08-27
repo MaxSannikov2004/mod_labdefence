@@ -1,0 +1,71 @@
+<div class="labdefence-labdefence labdefence-labdefence--teacher" data-region="teacher-console">
+    <nav class="labdefence-labdefence-nav mb-4" aria-label="{{#str}}labteachernav, labdefence{{/str}}">
+        <a href="#" class="is-active" aria-current="page">{{#str}}labmydefences, labdefence{{/str}}</a>
+        <a href="{{scheduleurl}}">{{#str}}labmyschedule, labdefence{{/str}}</a>
+    </nav>
+    <div class="labdefence-lab-section-heading labdefence-teacher-console-heading">
+        <div>
+            <h2 class="labdefence-lab-section-title">{{#str}}labmydefences, labdefence{{/str}}</h2>
+            <p class="labdefence-lab-section-hint">{{date}}</p>
+        </div>
+        <nav class="labdefence-lab-date-nav" aria-label="{{#str}}labteacherdatenav, labdefence{{/str}}">
+            <a class="labdefence-lab-button labdefence-lab-button--secondary labdefence-period-arrow" href="{{prevurl}}" aria-label="{{#str}}labpreviousday, labdefence{{/str}}">←</a>
+            <a class="labdefence-lab-button labdefence-lab-button--secondary" href="{{todayurl}}">{{#str}}today{{/str}}</a>
+            <a class="labdefence-lab-button labdefence-lab-button--secondary labdefence-period-arrow" href="{{nexturl}}" aria-label="{{#str}}labnextday, labdefence{{/str}}">→</a>
+        </nav>
+    </div>
+    {{#hasappointments}}
+    <div class="labdefence-defence-console-list labdefence-defence-console-list--compact">
+        {{#appointments}}
+        <article class="labdefence-lab-card labdefence-defence-card labdefence-defence-card--compact" data-appointmentid="{{appointmentid}}" tabindex="-1">
+            <div class="labdefence-defence-time">{{time}}–{{endtime}}</div>
+            <div class="labdefence-defence-main labdefence-defence-main--compact">
+                <div class="labdefence-lab-card-heading-row labdefence-defence-summary-row">
+                    <div class="labdefence-defence-summary-copy">
+                        <strong class="labdefence-lab-card-title">{{participant}}</strong>
+                        <div class="labdefence-lab-meta"><span class="labdefence-lab-badge labdefence-lab-badge--{{labclass}}">{{labshortname}}</span> <span>{{labname}}</span>{{#haslabvariant}} <span class="labdefence-lab-badge labdefence-lab-badge--neutral">{{#str}}lablevel, labdefence{{/str}} {{labvariantlabel}}</span>{{/haslabvariant}}</div>
+                        {{#hasreport}}
+                        <div class="labdefence-defence-report labdefence-defence-report--compact">
+                            <span>{{reportstatus}}</span>{{#reportgrade}}<strong>{{reportgrade}}</strong>{{/reportgrade}}
+                        </div>
+                        {{/hasreport}}
+                    </div>
+                    <div class="labdefence-defence-summary-actions">
+                        <span class="labdefence-lab-badge labdefence-lab-badge--neutral">{{#str}}labdefencemaxshort, labdefence{{/str}} {{grademax}}</span>
+                        {{#hasmeeting}}<a class="labdefence-lab-meeting-link labdefence-defence-meeting-link" href="{{meetingurl}}" target="_blank" rel="noopener">{{meetinglabel}} ↗</a>{{/hasmeeting}}
+                        {{#haslocation}}<span class="labdefence-lab-meta labdefence-defence-location">{{meetinglabel}}</span>{{/haslocation}}
+                        <a href="{{gradeurl}}"
+                                class="labdefence-lab-button labdefence-lab-button--primary labdefence-defence-grade-button"
+                                data-action="grade-appointment"
+                                data-appointmentid="{{appointmentid}}"
+                                data-participant="{{participant}}"
+                                data-labshortname="{{labshortname}}"
+                                data-labname="{{labname}}"
+                                data-grademax="{{grademax}}"
+                                data-grade="{{grade}}"
+                                data-date="{{displaydate}}"
+                                data-time="{{displaytime}}"
+                                data-reportstatus="{{reportstatus}}"
+                                data-reportgrade="{{reportgrade}}"
+                                data-labvariantlabel="{{labvariantlabel}}"
+                                data-labvariantname="{{labvariantname}}"
+                                data-currentvariantlabel="{{currentvariantlabel}}"
+                                data-reporturl="{{reporturl}}">
+                            {{#str}}scheduleevaluate, labdefence{{/str}}
+                        </a>
+                        <textarea hidden data-grading-feedback tabindex="-1">{{feedback}}</textarea>
+                    </div>
+                </div>
+            </div>
+        </article>
+        {{/appointments}}
+    </div>
+    {{/hasappointments}}
+    {{^hasappointments}}
+    <div class="labdefence-lab-card labdefence-lab-empty-card">
+        <p>{{#str}}labnodefencesdate, labdefence{{/str}}</p>
+        {{#nextappointment}}<p>{{#str}}labnextdefence, labdefence, {{label}}{{/str}} <a class="labdefence-lab-link" href="{{url}}">{{#str}}open{{/str}}</a></p>{{/nextappointment}}
+    </div>
+    {{/hasappointments}}
+    <div class="sr-only" data-region="grading-status" aria-live="polite"></div>
+</div>

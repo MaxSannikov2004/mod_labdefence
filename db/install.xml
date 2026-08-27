@@ -1,0 +1,285 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<XMLDB xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" PATH="mod/labdefence/db" VERSION="20260826" COMMENT="XMLDB file for Moodle mod/labdefence" xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
+  <TABLES>
+    <TABLE NAME="labdefence" COMMENT="Main Lab Defence activity table">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="course" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="intro" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="introformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="isgrouplabdefence" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="allowregistrationsfromdate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="duedate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="alwaysshowdescription" TYPE="int" LENGTH="2" NOTNULL="true" UNSIGNED="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="relativedeadline" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="grade" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="gradeaggregationmethod" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="scale" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="queue" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Legacy compatibility flag; standalone Lab Defence always keeps this disabled." />
+        <FIELD NAME="visibility" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="1" SEQUENCE="false" />
+        <FIELD NAME="hidecalendar" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="nocalendareventslotcreation" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="locationfieldmandatory" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="includetraineringroups" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield0" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield1" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield2" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield3" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield4" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield5" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield6" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield7" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield8" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="singleslotprintfield9" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="allowedprofilefieldsprint" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="enableprintslotuserfields" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="userslotsmin" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="How many slots must be booked by participant" />
+        <FIELD NAME="userslotsmax" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="How many slots can be booked by participant" />
+        <FIELD NAME="synchronizegroupmembers" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="Shall slots be synchronized wiht Moodle group member changes" />
+        <FIELD NAME="userslotsdailymax" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="How many slots can be booked by one participant per day" />
+        <FIELD NAME="labdefencemode" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Legacy compatibility marker; standalone Lab Defence is always enabled" />
+        <FIELD NAME="labdefencemaxactive" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Maximum active lab defence booking or queue intents per logical subject" />
+        <FIELD NAME="labdefenceteacherpolicy" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 any scheduled teacher, 1 only teachers sharing the student Moodle group" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="labdefence_labitems" COMMENT="Laboratory definitions for Lab Defence mode">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="labdefenceid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="itemnumber" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="shortname" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="grademax" TYPE="number" LENGTH="10" NOTNULL="true" DECIMALS="5" SEQUENCE="false" />
+        <FIELD NAME="assignmentcmid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Optional linked Assignment course-module id" />
+        <FIELD NAME="reportreadiness" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 none, 1 submitted, 2 graded" />
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="enabled" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" />
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="labdefence" TYPE="foreign" FIELDS="labdefenceid" REFTABLE="labdefence" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="labitems_org_itemnumber" UNIQUE="true" FIELDS="labdefenceid,itemnumber" />
+        <INDEX NAME="labitems_org_shortname" UNIQUE="true" FIELDS="labdefenceid,shortname" />
+        <INDEX NAME="labitems_org_enabled_sort" UNIQUE="false" FIELDS="labdefenceid,enabled,sortorder" />
+        <INDEX NAME="labitems_assignmentcmid" UNIQUE="false" FIELDS="assignmentcmid" />
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="labdefence_labvariants" COMMENT="Report variants or levels belonging to one logical Lab Defence laboratory">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="labitemid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="assignmentcmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Linked Assignment course-module id used to detect this level" />
+        <FIELD NAME="shortname" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Compact level label, usually inferred from Assignment name, e.g. 4.2" />
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Display name copied from the linked Assignment at configuration time" />
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Higher eligible sortorder wins automatic level detection" />
+        <FIELD NAME="enabled" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" />
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="labitem" TYPE="foreign" FIELDS="labitemid" REFTABLE="labdefence_labitems" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="labvariants_lab_assignment" UNIQUE="true" FIELDS="labitemid,assignmentcmid" />
+        <INDEX NAME="labvariants_lab_shortname" UNIQUE="true" FIELDS="labitemid,shortname" />
+        <INDEX NAME="labvariants_assignmentcmid" UNIQUE="false" FIELDS="assignmentcmid" />
+        <INDEX NAME="labvariants_lab_enabled_sort" UNIQUE="false" FIELDS="labitemid,enabled,sortorder" />
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="labdefence_lab_reopens" COMMENT="Explicit re-defence permissions per logical subject and laboratory">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="labdefenceid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="labitemid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="subjecttype" TYPE="char" LENGTH="8" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="subjectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="allowedby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="labdefence" TYPE="foreign" FIELDS="labdefenceid" REFTABLE="labdefence" REFFIELDS="id" />
+        <KEY NAME="labitem" TYPE="foreign" FIELDS="labitemid" REFTABLE="labdefence_labitems" REFFIELDS="id" />
+        <KEY NAME="allowedbyuser" TYPE="foreign" FIELDS="allowedby" REFTABLE="user" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="labreopen_subject" UNIQUE="true" FIELDS="labdefenceid,labitemid,subjecttype,subjectid" />
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="labdefence_meeting_resources" COMMENT="Reusable meeting locations and links; slots keep snapshots">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="scope" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="type" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="provider" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="locationtext" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="url" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="owneruserid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="labdefenceid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="isdefault" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="enabled" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" />
+        <FIELD NAME="sortorder" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="owneruser" TYPE="foreign" FIELDS="owneruserid" REFTABLE="user" REFFIELDS="id" />
+        <KEY NAME="course" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id" />
+        <KEY NAME="labdefence" TYPE="foreign" FIELDS="labdefenceid" REFTABLE="labdefence" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="meetingres_scope_user" UNIQUE="false" FIELDS="scope,owneruserid,enabled" />
+        <INDEX NAME="meetingres_scope_course" UNIQUE="false" FIELDS="scope,courseid,enabled" />
+        <INDEX NAME="meetingres_scope_org" UNIQUE="false" FIELDS="scope,labdefenceid,enabled" />
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="labdefence_slot_batches" COMMENT="Audit and idempotency metadata for materialized slot generation">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="labdefenceid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="generationjson" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="timezone" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="requesttoken" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="sourcebatchid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="labdefence" TYPE="foreign" FIELDS="labdefenceid" REFTABLE="labdefence" REFFIELDS="id" />
+        <KEY NAME="createdbyuser" TYPE="foreign" FIELDS="createdby" REFTABLE="user" REFFIELDS="id" />
+        <KEY NAME="sourcebatch" TYPE="foreign" FIELDS="sourcebatchid" REFTABLE="labdefence_slot_batches" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="slotbatches_org_time" UNIQUE="false" FIELDS="labdefenceid,timecreated" />
+        <INDEX NAME="slotbatches_org_token" UNIQUE="true" FIELDS="labdefenceid,requesttoken" />
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="labdefence_slots" COMMENT="labdefence_slots table retrofitted from MySQL">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="labdefenceid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="starttime" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="duration" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="gap" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="location" TYPE="text" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="locationlink" TYPE="text" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="maxparticipants" TYPE="int" LENGTH="4" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="visibility" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="availablefrom" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="bookinglock" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="comments" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="teachervisible" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false" />
+        <FIELD NAME="eventid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="visible" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false" />
+        <FIELD NAME="coursegroup" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="batchid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Creation batch provenance" />
+        <FIELD NAME="meetingresourceid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Meeting resource provenance; location/locationlink remain snapshots" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="labdefence" TYPE="foreign" FIELDS="labdefenceid" REFTABLE="labdefence" REFFIELDS="id" />
+        <KEY NAME="batch" TYPE="foreign" FIELDS="batchid" REFTABLE="labdefence_slot_batches" REFFIELDS="id" />
+        <KEY NAME="meetingresource" TYPE="foreign" FIELDS="meetingresourceid" REFTABLE="labdefence_meeting_resources" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="slots_eventid" UNIQUE="false" FIELDS="eventid" />
+        <INDEX NAME="slots_labdefence_starttime" UNIQUE="false" FIELDS="labdefenceid,starttime" />
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="labdefence_slot_appointments" COMMENT="labdefence_slot_appointments table retrofitted from MySQL">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="slotid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="applicantid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="attended" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="grade" TYPE="number" LENGTH="11" NOTNULL="false" SEQUENCE="false" DECIMALS="5" />
+        <FIELD NAME="feedback" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="comments" TYPE="text" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="eventid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="allownewappointments" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="teacherapplicantid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="teacherapplicanttimemodified" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="teacherapplicanteventid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="registrationtime" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" />
+        <FIELD NAME="labitemid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Selected laboratory in Lab Defence Mode" />
+        <FIELD NAME="labvariantid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Automatically detected report level captured for this defence booking" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="slot" TYPE="foreign" FIELDS="slotid" REFTABLE="labdefence_slots" REFFIELDS="id" />
+        <KEY NAME="labitem" TYPE="foreign" FIELDS="labitemid" REFTABLE="labdefence_labitems" REFFIELDS="id" />
+        <KEY NAME="labvariant" TYPE="foreign" FIELDS="labvariantid" REFTABLE="labdefence_labvariants" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="slot_appointments_userid" UNIQUE="false" FIELDS="userid" />
+        <INDEX NAME="slot_appointments_groupid" UNIQUE="false" FIELDS="groupid" />
+        <INDEX NAME="slot_appointments_eventid" UNIQUE="false" FIELDS="eventid" />
+        <INDEX NAME="slot_appointments_slotuserid" UNIQUE="true" FIELDS="slotid,userid" />
+        <INDEX NAME="slot_appointments_slotteacher" UNIQUE="false" FIELDS="slotid,teacherapplicantid" />
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="labdefence_slot_queues" COMMENT="Legacy queue compatibility tombstone; no new queue rows are created">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="slotid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="groupid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="applicantid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="eventid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="teacherapplicantid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+        <FIELD NAME="labitemid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Selected laboratory preserved while queued" />
+        <FIELD NAME="labvariantid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Automatically detected report level preserved while queued" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="slot" TYPE="foreign" FIELDS="slotid" REFTABLE="labdefence_slots" REFFIELDS="id" />
+        <KEY NAME="labitem" TYPE="foreign" FIELDS="labitemid" REFTABLE="labdefence_labitems" REFFIELDS="id" />
+        <KEY NAME="labvariant" TYPE="foreign" FIELDS="labvariantid" REFTABLE="labdefence_labvariants" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="slot_queue_userid" UNIQUE="false" FIELDS="userid" />
+        <INDEX NAME="slot_queue_groupid" UNIQUE="false" FIELDS="groupid" />
+        <INDEX NAME="slot_queue_eventid" UNIQUE="false" FIELDS="eventid" />
+        <INDEX NAME="slot_queue_slotuserid" UNIQUE="true" FIELDS="slotid,userid" />
+        <INDEX NAME="slot_queue_slotteacher" UNIQUE="false" FIELDS="slotid,teacherapplicantid" />
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="labdefence_slot_trainer" COMMENT="labdefence_slot_trainer n:n table">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" />
+        <FIELD NAME="slotid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="trainerid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" />
+        <FIELD NAME="eventid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" />
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id" />
+        <KEY NAME="slot" TYPE="foreign" FIELDS="slotid" REFTABLE="labdefence_slots" REFFIELDS="id" />
+        <KEY NAME="trainer" TYPE="foreign" FIELDS="trainerid" REFTABLE="user" REFFIELDS="id" />
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="slot_trainer_slottrainer" UNIQUE="true" FIELDS="slotid,trainerid" />
+        <INDEX NAME="slot_trainer_trainerslot" UNIQUE="false" FIELDS="trainerid,slotid" />
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>

@@ -1,0 +1,83 @@
+<div class="labdefence-labdefence labdefence-labdefence--coordinator labdefence-labdefence--wide labdefence-coordinator-defences">
+    <div class="labdefence-lab-section-heading labdefence-defences-heading">
+        <div>
+            <h2 class="labdefence-lab-section-title">{{#str}}labdefencesnav, labdefence{{/str}}</h2>
+            <p class="labdefence-lab-section-hint">{{#str}}labdefenceshubhint, labdefence{{/str}}</p>
+        </div>
+        <div class="labdefence-defences-heading-actions">
+            {{#cancreateschedule}}
+            <a href="{{createscheduleurl}}" class="labdefence-lab-button labdefence-lab-button--primary labdefence-defences-create-schedule">{{#str}}schedulecreate, labdefence{{/str}}</a>
+            {{/cancreateschedule}}
+            <div class="labdefence-defences-presets" role="group" aria-label="{{#str}}labdefencesquickfilters, labdefence{{/str}}">
+                <a href="{{todayurl}}" class="labdefence-lab-filter-chip">{{#str}}today{{/str}}</a>
+                <a href="{{tomorrowurl}}" class="labdefence-lab-filter-chip">{{#str}}labtomorrow, labdefence{{/str}}</a>
+                <a href="{{weekurl}}" class="labdefence-lab-filter-chip">{{#str}}labthisweek, labdefence{{/str}}</a>
+                <a href="{{ungradedurl}}" class="labdefence-lab-filter-chip">{{#str}}labungraded, labdefence{{/str}}</a>
+                <a href="{{gradedurl}}" class="labdefence-lab-filter-chip">{{#str}}labgradedfilter, labdefence{{/str}}</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="labdefence-defences-summary" aria-label="{{#str}}labdefencesnav, labdefence{{/str}}">
+        <div class="labdefence-defences-summary-card"><strong>{{summarytoday}}</strong><span>{{#str}}labdefencestodaycount, labdefence{{/str}}</span></div>
+        <div class="labdefence-defences-summary-card"><strong>{{summaryungraded}}</strong><span>{{#str}}labdefencesungradedcount, labdefence{{/str}}</span></div>
+        <div class="labdefence-defences-summary-card"><strong>{{summarygraded}}</strong><span>{{#str}}labdefencesgradedcount, labdefence{{/str}}</span></div>
+    </div>
+
+    {{#canalllanes}}
+    <div class="labdefence-schedule-lane-filter labdefence-defences-scope-filter mb-3" aria-label="{{#str}}labtableteacher, labdefence{{/str}}">
+        <a href="{{myteacherurl}}" class="labdefence-lab-filter-chip {{#myteacherselected}}is-active{{/myteacherselected}}">{{#str}}labmyteacherfilter, labdefence{{/str}}</a>
+        <a href="{{allteacherurl}}" class="labdefence-lab-filter-chip {{#allteacherselected}}is-active{{/allteacherselected}}">{{#str}}laballteacherfilter, labdefence{{/str}}</a>
+    </div>
+    {{/canalllanes}}
+
+    <div class="labdefence-defences-filter-panel">
+        <h3 class="labdefence-defences-filter-title">{{#str}}labfilters, labdefence{{/str}}</h3>
+        <form method="get" class="labdefence-defences-filters" data-region="defences-filters">
+            <input type="hidden" name="id" value="{{cmid}}">
+            <input type="hidden" name="mode" value="1">
+            <label>{{#str}}from{{/str}}<input type="date" name="datefrom" value="{{datefrom}}"></label>
+            <label>{{#str}}to{{/str}}<input type="date" name="dateto" value="{{dateto}}"></label>
+            {{#canalllanes}}
+            <label>{{#str}}labtableteacher, labdefence{{/str}}<select name="teacherid" class="custom-select">{{#teachers}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{name}}</option>{{/teachers}}</select></label>
+            {{/canalllanes}}
+            <label>{{#str}}labtablelab, labdefence{{/str}}<select name="labitemid" class="custom-select">{{#labs}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{name}}</option>{{/labs}}</select></label>
+            <label>{{#str}}status{{/str}}<select name="defencestatus" class="custom-select">{{#statuses}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/statuses}}</select></label>
+            <label>{{#str}}search{{/str}}<input type="text" name="q" value="{{q}}"></label>
+            <label>{{#str}}labrowsperpage, labdefence{{/str}}<select name="perpage" class="custom-select">{{#perpages}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{value}}</option>{{/perpages}}</select></label>
+            <div class="labdefence-defences-filter-actions"><button type="submit" class="labdefence-lab-button labdefence-lab-button--primary">{{#str}}filter{{/str}}</button><a href="{{clearurl}}" class="labdefence-lab-button labdefence-lab-button--secondary">{{#str}}reset{{/str}}</a></div>
+        </form>
+    </div>
+
+    <div class="labdefence-defences-table-wrap">
+        <table class="labdefence-defences-table">
+            <thead><tr>
+                <th>{{#str}}date{{/str}}</th><th>{{#str}}labtabletime, labdefence{{/str}}</th>{{#showteachercolumn}}<th>{{#str}}labtableteacher, labdefence{{/str}}</th>{{/showteachercolumn}}
+                <th>{{#str}}labtableparticipant, labdefence{{/str}}</th><th>{{#str}}labtablelab, labdefence{{/str}}</th><th>{{#str}}labtablestatus, labdefence{{/str}}</th>
+                <th>{{#str}}labtablegrade, labdefence{{/str}}</th><th>{{#str}}labtablemeeting, labdefence{{/str}}</th>
+            </tr></thead>
+            <tbody>
+                {{#rows}}<tr class="labdefence-defences-row" data-appointmentid="{{appointmentid}}">
+                    <td>{{date}}</td><td>{{time}}</td>{{#showteachercolumn}}<td>{{teacher}}</td>{{/showteachercolumn}}<td>{{participant}}</td>
+                    <td><span class="labdefence-lab-badge labdefence-lab-badge--{{labclass}}">{{lab}}</span>{{#haslabvariant}} <span class="labdefence-lab-badge labdefence-lab-badge--neutral">{{labvariantlabel}}</span>{{/haslabvariant}}</td>
+                    <td><span class="labdefence-lab-badge labdefence-lab-badge--{{statusclass}} labdefence-defences-status">{{status}}</span></td>
+                    <td class="labdefence-defences-grade">
+                        {{#cangrade}}<a href="#" class="labdefence-defences-grade-action" data-action="grade-appointment"
+                            data-appointmentid="{{appointmentid}}" data-participant="{{participant}}"
+                            data-labshortname="{{labshortname}}" data-labname="{{labname}}"
+                            data-grademax="{{grademax}}" data-grade="{{graderaw}}" data-date="{{date}}" data-time="{{time}}"
+                            data-reportstatus="{{reportstatus}}" data-reportgrade="{{reportgrade}}"
+                            data-labvariantlabel="{{labvariantlabel}}" data-labvariantname="{{labvariantname}}"
+                            data-currentvariantlabel="{{currentvariantlabel}}" data-reporturl="{{reporturl}}"
+                            title="{{gradelabel}}">{{gradeactionlabel}}</a>
+                        <textarea hidden data-grading-feedback="1" tabindex="-1">{{feedback}}</textarea>{{/cangrade}}
+                        {{^cangrade}}{{grade}}{{/cangrade}}
+                    </td>
+                    <td>{{#hasplaceurl}}<a class="labdefence-lab-meeting-link" href="{{placeurl}}" target="_blank" rel="noopener">{{place}} ↗</a>{{/hasplaceurl}}{{^hasplaceurl}}{{place}}{{/hasplaceurl}}</td>
+                </tr>{{/rows}}
+                {{^hasrows}}<tr><td colspan="{{emptycolspan}}" class="labdefence-defences-empty">{{#str}}labdefencesempty, labdefence{{/str}}</td></tr>{{/hasrows}}
+            </tbody>
+        </table>
+    </div>
+    <div class="labdefence-defences-footer"><span>{{#str}}labdefencestotal, labdefence, {{total}}{{/str}}</span>{{{pagingbar}}}</div>
+</div>

@@ -1,0 +1,407 @@
+<?php
+// This file is part of mod_labdefence for Moodle - http://moodle.org/
+//
+// It is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// It is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * slots_print.php
+ *
+ * @package   mod_labdefence
+ * @author    Andreas Hruska (andreas.hruska@tuwien.ac.at)
+ * @author    Katarzyna Potocka (katarzyna.potocka@tuwien.ac.at)
+ * @author    Thomas Niedermaier (thomas.niedermaier@meduniwien.ac.at)
+ * @author    Ivan Šakić
+ * @copyright 2014 Academic Moodle Cooperation {@link http://www.academic-moodle-cooperation.org}
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
+require_once(dirname(__FILE__) . '/locallib.php');
+require_once(dirname(__FILE__) . '/view_action_form_print.php');
+require_once(dirname(__FILE__) . '/view_lib.php');
+
+$mode = optional_param('mode', null, PARAM_INT);
+$action = optional_param('action', null, PARAM_ALPHANUMEXT);
+$slot = optional_param('slot', null, PARAM_INT);
+$slots = labdefence_get_param_slots();
+$tsort = optional_param('tsort', null, PARAM_ALPHA);
+
+list($cm, $course, $labdefence, $context, $redirecturl) = labdefence_slotpages_header();
+
+$params['limitedwidth'] = labdefence_get_limitedwidth();
+
+require_login($course, false, $cm);
+require_capability('mod/labdefence:printslots', $context);
+
+if ($slots) {
+    $slots = labdefence_assert_owned_slots_or_fail($slots, (int)$labdefence->id);
+}
+$slots = labdefence_sortout_hiddenslots($slots);
+
+if (count($slots) == 0) {
+    $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_warning_no_visible_slots_selected',
+        'labdefence'), 'error');
+    redirect($redirecturl);
+}
+
+if ($tsort != null) {
+    if (isset($SESSION->labdefence_slots)) {
+        $slots = labdefence_assert_owned_slots_or_fail((array)$SESSION->labdefence_slots, (int)$labdefence->id);
+        $SESSION->labdefence_tsort = $tsort;
+    } else {
+        redirect($redirecturl);
+    }
+} else {
+    $SESSION->labdefence_slots = $slots;
+}
+
+$s = $slots == null ? array() : $slots;
+
+$mform = new labdefence_print_slots_form(null, array('id' => $cm->id, 'mode' => $mode, 'slots' => $s), 'post', '_blank');
+
+if ($data = $mform->get_data()) {
+    // Create pdf.
+
+    $slots = labdefence_assert_owned_slots_or_fail((array)$SESSION->labdefence_slots, (int)$labdefence->id);
+
+    if (count($slots) == 0) {
+        $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_warning_no_slots_selected',
+            'labdefence'), 'error');
+        redirect($redirecturl);
+    }
+
+    $ppp = labdefence_print_setuserprefs_and_triggerevent($data, $cm, $context);
+
+    $data->slots = labdefence_assert_owned_slots_or_fail((array)$data->slots, (int)$labdefence->id);
+    labdefence_display_printable_table(
+        $labdefence->allowregistrationsfromdate,
+        $labdefence->duedate, $data->cols, $data->slots, $ppp, $data->textsize,
+        $data->pageorientation, $data->headerfooter
+    );
+    redirect($redirecturl);
+
+} else if ($mform->is_cancelled()) {
+    // Form canceled.
+    unset($SESSION->labdefence_slots);
+    redirect($redirecturl);
+
+} else {
+    // Display printpreview.
+    if ($slots == null || count($slots) == 0) {
+        $SESSION->infoboxmessage = $OUTPUT->notification(get_string('message_warning_no_slots_selected',
+            'labdefence'), 'error');
+        redirect($redirecturl);
+    }
+
+    labdefence_display_form($mform, get_string('title_print', 'labdefence'));
+}
+
+die;
+
+function labdefence_display_printable_table($registrationsfromdate, $timedue, $columns,
+    $slots, $entriesperpage = false, $textsize = '10', $orientation = 'L',
+    $headerfooter = true
+) {
+    global $SESSION;
+
+    list(, $course, $labdefence, ) = labdefence_get_course_module_data();
+
+    $coursename = $course->idnumber ? $course->idnumber . " " . $course->fullname : $course->fullname;
+    $coursename .= $course->shortname ? " (" . $course->shortname . ")" : "";
+    $coursename = format_text($coursename, FORMAT_MOODLE, array("filter" => true, "trusted" => true));
+    $labdefencename = format_text($labdefence->name, FORMAT_MOODLE, array("filter" => true, "trusted" => true));
+    $coursename = html_to_text($coursename);
+    $labdefencename = html_to_text($labdefencename);
+    $filename = $coursename . '-' . $labdefencename;
+
+    if ($noprintfields = get_user_preferences("mod_labdefence_noprintfields")) {
+        $noprintfieldsarray = explode(",", $noprintfields);
+        foreach ($noprintfieldsarray as $noprintfield) {
+            if ($key = array_search($noprintfield, $columns)) {
+                unset($columns[$key]);
+            }
+        }
+    }
+
+    $columnwidth = array();
+    $titles = array();
+    $columnformats = array();
+
+    $tsort = isset($SESSION->labdefence_tsort) ? $SESSION->labdefence_tsort : "";
+    if ($tsort != "") {
+        $order = "ASC";
+
+        if (substr($tsort, strlen($tsort) - strlen("DESC")) == "DESC") {
+            $tsort = substr($tsort, 0, strlen($tsort) - strlen("DESC"));
+            $order = "DESC";
+        }
+    }
+    $colorder = array();
+    $dosort = false;
+    $i = 0;
+    foreach ($columns as $column) {
+        if ($column != "") {
+            $titles[] = get_string("th_$column", 'labdefence');
+
+            if ($tsort == $column) {
+                $dosort = true;
+            }
+
+            $colorder[$column] = $i++;
+
+            switch ($column) {
+                case 'datetime':
+                    $columnwidth[] = array('value' => 64, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'location':
+                    $columnwidth[] = array('value' => 48, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'teacher':
+                    $columnwidth[] = array('value' => 32, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'groupname':
+                    $columnwidth[] = array('value' => 32, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'participant':
+                    $columnwidth[] = array('value' => 32, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'email':
+                    $columnwidth[] = array('value' => 32, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'idnumber':
+                    $columnwidth[] = array('value' => 24, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'attended':
+                    $columnwidth[] = array('value' => 12, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'grade':
+                    $columnwidth[] = array('value' => 18, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 0, 'align' => 'C');
+                break;
+                case 'feedback':
+                    $columnwidth[] = array('value' => 64, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 1, 'align' => 'L');
+                break;
+                case 'comments':
+                    $columnwidth[] = array('value' => 64, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 1, 'align' => 'L');
+                    break;
+                case 'teachercomments':
+                    $columnwidth[] = array('value' => 64, 'mode' => 'Relativ');
+                    $columnformats[] = array('fill' => 1, 'align' => 'L');
+                    break;
+            }
+        }
+    }
+
+    switch($tsort) {
+        case "datetime";
+            $sort = "starttime";
+        break;
+        case "location":
+            $sort = "s.location";
+        break;
+        case "groupname":
+            $sort = "groupname";
+        break;
+        case "participant":
+            $sort = "u.lastname";
+        break;
+        case "email":
+            $sort = "u.email";
+        break;
+        case "idnumber":
+            $sort = "u.idnumber";
+        break;
+        case "attended":
+            $sort = "a.attended";
+        break;
+        case "grade":
+            $sort = "a.grade";
+        break;
+        case "feedback":
+            $sort = "a.feedback";
+        break;
+        case "comments":
+            $sort = "a.commentsk";
+            break;
+        case "teachercomments":
+            $sort = "teachercomments";
+            break;
+        default:
+            $sort = null;
+    }
+
+    if (!isset($order)) {
+        $order = "";
+    } else if ($order != "DESC" && $order != "ASC") {
+        $order = "";
+    }
+
+    if ($dosort) {
+        $dosort = $sort . ' ' . $order;
+    } else {
+        $dosort = "";
+    }
+
+    $registrationsfromdate = $registrationsfromdate ? userdate($registrationsfromdate) : get_string('pdf_notactive',
+        'labdefence');
+    $timedue = $timedue ? userdate($timedue) : get_string('pdf_notactive', 'labdefence');
+
+    $mpdftable = new \mod_labdefence\MTablePDF($orientation, $columnwidth);
+    $mpdftable->SetTitle(
+        get_string('modulename', 'labdefence') . " " .
+        $labdefencename . "-" . get_string('printout', 'labdefence')
+    );
+    $mpdftable->setRowsperPage($entriesperpage);
+    $mpdftable->ShowHeaderFooter($headerfooter);
+    $mpdftable->SetFontSize($textsize);
+
+    $format = optional_param('format', 'pdf', PARAM_TEXT);
+    if ($format != "csv_comma") {
+        $mpdftable->setHeaderText(
+            get_string('course') . ':', $coursename,
+            get_string('modulename', 'labdefence') . ':', $labdefencename,
+            get_string('availablefrom', 'labdefence').':', $registrationsfromdate,
+            get_string('duedate', 'labdefence').':', $timedue,
+            '', get_string('created', 'labdefence') . " " . userdate(time()),
+            '', ''
+        );
+    }
+
+    $mpdftable->setTitles($titles);
+    $mpdftable->setColumnFormat($columnformats);
+    $entries = labdefence_fetch_table_entries($slots, $dosort);
+    $rowspan = 0;
+    foreach ($entries as $entry) {
+        $row = array();
+        if ($rowspan == 0) {
+            $rowspan = $entry->rowspan;
+        }
+        foreach ($columns as $column) {
+            switch ($column) {
+                // These columns may have rowspan.
+                case 'datetime':
+                    if ($rowspan != $entry->rowspan) {
+                        $row[] = null;
+                    } else {
+                        $datetime = userdate($entry->starttime, get_string('fulldatetimetemplate', 'labdefence')) . ' - '
+                        . userdate($entry->starttime + $entry->duration, get_string('timetemplate', 'labdefence'));
+                        $row[] = array('data' => $datetime, 'rowspan' => $rowspan - 1);
+                    }
+                break;
+                case 'location':
+                    if ($rowspan != $entry->rowspan) {
+                        $row[] = null;
+                    } else {
+                        $row[] = array('data' => $entry->location, 'rowspan' => $rowspan - 1);
+                    }
+                break;
+                case 'teacher':
+                    if ($rowspan != $entry->rowspan) {
+                        $row[] = null;
+                    } else {
+                        $a = new stdClass();
+                        $trainers = labdefence_get_slot_trainers($entry->slotid, true);
+                        $name = "";
+                        $conn = "";
+                        foreach ($trainers as $trainer) {
+                            $a->firstname = $trainer->firstname;
+                            $a->lastname = $trainer->lastname;
+                            $name .= $conn . get_string('fullname_template', 'labdefence', $a);
+                            $conn = ", ";
+                        }
+                        $row[] = array('data' => $name, 'rowspan' => $rowspan - 1, 'name' => 'teacher');
+                    }
+                break;
+                case 'teachercomments':
+                    $teachercomments = !empty($entry->teachercomments) ? $entry->teachercomments : '';
+                    if ($rowspan != $entry->rowspan) {
+                        $row[] = null;
+                    } else {
+                        $row[] = array('data' => $teachercomments, 'rowspan' => $rowspan - 1);
+                    }
+                break;
+                case 'groupname':
+                    if ($rowspan != $entry->rowspan) {
+                        $row[] = null;
+                    } else {
+                        $groupname = isset($entry->groupname) ? $entry->groupname : '';
+                        if ($labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
+                            $groupname .= labdefence_get_teacherapplicant_output($entry->teacherapplicantid, null, true);
+                        }
+                        $row[] = array('data' => $groupname, 'rowspan' => $rowspan - 1);
+                    }
+                break;
+                    // These columns cannot have rowspan.
+                case 'participant':
+                    $a = new stdClass();
+                    $a->firstname = $entry->firstname;
+                    $a->lastname = $entry->lastname;
+                    $name = get_string('fullname_template', 'labdefence', $a);
+                    if (!$labdefence->isgrouplabdefence == LABDEFENCE_GROUPMODE_EXISTINGGROUPS) {
+                        $name .= labdefence_get_teacherapplicant_output($entry->teacherapplicantid, null, true);
+                    }
+                    $row[] = array('data' => $name, 'rowspan' => 0, 'name' => 'participant');
+                break;
+                case 'email':
+                    $row[] = array('data' => $entry->email, 'rowspan' => 0, 'name' => 'email');
+                break;
+                case 'idnumber':
+                    $idnumber = (isset($entry->idnumber) && $entry->idnumber !== '') ? $entry->idnumber : '';
+                    $row[] = array('data' => $idnumber, 'rowspan' => 0);
+                break;
+                case 'attended':
+                    $attended = $entry->attended ?? -1;
+                    switch ($attended) {
+                        case -1:
+                            $content = '';
+                            break;
+                        case 0:
+                            $content = get_string('no');
+                            break;
+                        case 1:
+                            $content = get_string('yes');
+                    }
+                    $row[] = array('data' => $content, 'rowspan' => 0);
+                break;
+                case 'grade':
+                    $grade = isset($entry->grade) && $entry->grade >= 0 ? sprintf("%01.2f", $entry->grade) : '';
+                    $row[] = array('data' => $grade, 'rowspan' => 0);
+                break;
+                case 'feedback':
+                    $feedback = isset($entry->feedback) && $entry->feedback !== '' ? $entry->feedback : '';
+                    $row[] = array('data' => $feedback, 'rowspan' => 0);
+                break;
+                case 'comments':
+                    $comments = isset($entry->comments) && $entry->comments !== '' ? $entry->comments : '';
+                    $row[] = array('data' => $comments, 'rowspan' => 0);
+                    break;
+            }
+        }
+
+        $mpdftable->addRow($row);
+        $rowspan--;
+    }
+
+    labdefence_format_and_print($mpdftable, $filename);
+}

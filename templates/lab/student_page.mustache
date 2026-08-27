@@ -1,0 +1,192 @@
+<div class="labdefence-labdefence labdefence-labdefence--student" data-region="lab-student-page">
+    <section class="labdefence-lab-section" aria-labelledby="labdefence-my-defences-title">
+        <div class="labdefence-lab-section-heading">
+            <div>
+                <h2 id="labdefence-my-defences-title" class="labdefence-lab-section-title">{{#str}}labmydefences, labdefence{{/str}}</h2>
+                {{#grouplabel}}<p class="labdefence-lab-section-hint">{{grouplabel}}</p>{{/grouplabel}}
+            </div>
+        </div>
+        {{#hasbookings}}
+        <div class="labdefence-lab-bookings">
+            {{#bookings}}
+            <article class="labdefence-lab-card labdefence-lab-mybooking">
+                <div class="labdefence-lab-card-main">
+                    <div class="labdefence-lab-card-heading-row">
+                        <strong class="labdefence-lab-card-title">{{labname}}</strong>
+                        <span class="labdefence-lab-badge {{#isqueue}}labdefence-lab-badge--warning{{/isqueue}}{{#isappointment}}labdefence-lab-badge--info{{/isappointment}}">{{statuslabel}}</span>
+                    </div>
+                    <div class="labdefence-lab-meta">{{when}}</div>
+                    {{#teacher}}<div class="labdefence-lab-meta labdefence-lab-meta--icon labdefence-lab-meta--teacher">{{teacher}}</div>{{/teacher}}
+                    {{#location}}<div class="labdefence-lab-meta labdefence-lab-meta--icon labdefence-lab-meta--location">{{location}}</div>{{/location}}
+                </div>
+                <div class="labdefence-lab-card-actions">
+                    {{#meetingurl}}<a class="labdefence-lab-button labdefence-lab-button--primary" href="{{meetingurl}}" target="_blank" rel="noopener">{{#str}}openmeeting, labdefence{{/str}}</a>{{/meetingurl}}
+                    {{#isappointment}}<a class="labdefence-lab-button labdefence-lab-button--secondary" href="{{reregisterurl}}">{{#str}}reregister, labdefence{{/str}}</a>{{/isappointment}}
+                    <form method="post" action="{{actionurl}}" class="labdefence-lab-inline-form" data-confirm-action="cancel">
+                        <input type="hidden" name="id" value="{{cmid}}">
+                        <input type="hidden" name="slot" value="{{slotid}}">
+                        <input type="hidden" name="action" value="{{action}}">
+                        <input type="hidden" name="sesskey" value="{{sesskey}}">
+                        <button type="submit" class="labdefence-lab-button labdefence-lab-button--danger-quiet">{{canceltext}}</button>
+                    </form>
+                </div>
+            </article>
+            {{/bookings}}
+        </div>
+        {{/hasbookings}}
+        {{^hasbookings}}
+        <div class="labdefence-lab-card labdefence-lab-empty-card">{{#str}}labmydefencesnone, labdefence{{/str}}</div>
+        {{/hasbookings}}
+    </section>
+
+    <section class="labdefence-lab-section labdefence-lab-section--lab-picker-compact" aria-labelledby="labdefence-lab-select-title">
+        <div class="labdefence-lab-compact-picker-heading">
+            <span id="labdefence-lab-select-title" class="labdefence-lab-compact-picker-label">{{#str}}labchoosecompact, labdefence{{/str}}</span>
+        </div>
+        <div class="labdefence-lab-tags" role="list" data-region="lab-picker">
+            {{#labs}}
+                {{#selectable}}
+                <a class="labdefence-lab-tag labdefence-lab-tag--{{stateclass}} {{#selected}}is-active{{/selected}}" href="{{selecturl}}" data-labitemid="{{id}}" data-labname="{{name}}" aria-current="{{#selected}}true{{/selected}}{{^selected}}false{{/selected}}">
+                    <span>{{shortname}}</span><span class="labdefence-lab-tag-state">{{statelabel}}</span>
+                </a>
+                {{/selectable}}
+                {{^selectable}}
+                <span class="labdefence-lab-tag labdefence-lab-tag--{{stateclass}} is-disabled" role="listitem" aria-disabled="true">
+                    <span>{{shortname}}</span><span class="labdefence-lab-tag-state">{{statelabel}}</span>
+                </span>
+                {{/selectable}}
+            {{/labs}}
+        </div>
+    </section>
+
+    <section class="labdefence-lab-section labdefence-lab-section--availability labdefence-labdefence--wide {{^hasmatrix}}is-empty-week{{/hasmatrix}}" aria-labelledby="labdefence-availability-title" data-region="availability-section">
+        <div class="labdefence-lab-section-heading labdefence-lab-availability-heading">
+            <div>
+                <h2 id="labdefence-availability-title" class="labdefence-lab-section-title">{{#str}}labavailabletime, labdefence{{/str}}</h2>
+                <p class="labdefence-lab-section-hint">{{selectedlabname}}</p>
+            </div>
+            <div class="labdefence-lab-view-switch" role="group" aria-label="{{#str}}labavailabilityview, labdefence{{/str}}">
+                <button type="button" class="labdefence-lab-button labdefence-lab-button--secondary is-active" data-action="show-table">{{#str}}labavailabilitytable, labdefence{{/str}}</button>
+                <button type="button" class="labdefence-lab-button labdefence-lab-button--secondary" data-action="show-list">{{#str}}labavailabilitylist, labdefence{{/str}}</button>
+            </div>
+        </div>
+
+        <nav class="labdefence-lab-date-nav" aria-label="{{#str}}labdatenavigation, labdefence{{/str}}">
+            {{#hasprevweek}}<a class="labdefence-lab-button labdefence-lab-button--secondary" href="{{prevweekurl}}" aria-label="{{#str}}labpreviousweek, labdefence{{/str}}">‹</a>{{/hasprevweek}}
+            {{^hasprevweek}}<span class="labdefence-lab-button labdefence-lab-button--secondary is-disabled" aria-hidden="true">‹</span>{{/hasprevweek}}
+            <strong>{{weeklabel}}</strong>
+            {{#hasnextweek}}<a class="labdefence-lab-button labdefence-lab-button--secondary" href="{{nextweekurl}}" aria-label="{{#str}}labnextweek, labdefence{{/str}}">›</a>{{/hasnextweek}}
+            {{^hasnextweek}}<span class="labdefence-lab-button labdefence-lab-button--secondary is-disabled" aria-hidden="true">›</span>{{/hasnextweek}}
+            <details class="labdefence-lab-mini-calendar">
+                <summary class="labdefence-lab-button labdefence-lab-button--secondary labdefence-lab-calendar-button" aria-label="{{#str}}labminicalendar, labdefence{{/str}}" title="{{#str}}labminicalendar, labdefence{{/str}}">
+                    {{#pix}}i/calendar, core{{/pix}}<span class="sr-only">{{#str}}labminicalendar, labdefence{{/str}}</span>
+                </summary>
+                <div class="labdefence-lab-mini-calendar-panel">
+                    <strong class="labdefence-lab-mini-calendar-title">{{minicalendarlabel}}</strong>
+                    <div class="labdefence-lab-mini-calendar-weekdays" aria-hidden="true">
+                        {{#minicalendarweekdays}}<span>{{label}}</span>{{/minicalendarweekdays}}
+                    </div>
+                    <div class="labdefence-lab-mini-calendar-grid">
+                        {{#minicalendardays}}
+                        <a href="{{url}}" class="labdefence-lab-mini-calendar-day {{#iscurrentweek}}is-current-week{{/iscurrentweek}} {{#istoday}}is-today{{/istoday}}"
+                           aria-label="{{aria}}{{#hasbooking}}; {{#str}}labcalendarhasbooking, labdefence{{/str}}{{/hasbooking}}{{#hasavailable}}; {{#str}}labcalendarhasavailable, labdefence{{/str}}{{/hasavailable}}">
+                            <span class="labdefence-lab-mini-calendar-number">{{day}}</span>
+                            <span class="labdefence-lab-mini-calendar-dots" aria-hidden="true">
+                                {{#hasbooking}}<span class="labdefence-lab-calendar-dot labdefence-lab-calendar-dot--booking"></span>{{/hasbooking}}
+                                {{#hasavailable}}<span class="labdefence-lab-calendar-dot labdefence-lab-calendar-dot--available"></span>{{/hasavailable}}
+                            </span>
+                        </a>
+                        {{/minicalendardays}}
+                    </div>
+                    <div class="labdefence-lab-mini-calendar-legend">
+                        <span><i class="labdefence-lab-calendar-dot labdefence-lab-calendar-dot--booking"></i>{{#str}}labcalendarbookinglegend, labdefence{{/str}}</span>
+                        <span><i class="labdefence-lab-calendar-dot labdefence-lab-calendar-dot--available"></i>{{#str}}labcalendaravailablelegend, labdefence{{/str}}</span>
+                    </div>
+                </div>
+            </details>
+        </nav>
+
+        {{#isreregister}}
+        <div class="labdefence-lab-notice labdefence-lab-notice--info" role="status">{{#str}}labreregisterhint, labdefence{{/str}}</div>
+        {{/isreregister}}
+
+        <div data-region="availability-table">
+            {{#hasmatrix}}
+            <div class="labdefence-lab-slot-table-wrap">
+                <table class="labdefence-lab-slot-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="labdefence-lab-slot-table-time">{{#str}}labtabletime, labdefence{{/str}}</th>
+                            {{#matrixdates}}<th scope="col"><span>{{weekday}}</span><small>{{day}}</small></th>{{/matrixdates}}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#matrixrows}}
+                        <tr>
+                            <th scope="row" class="labdefence-lab-slot-table-time">{{timelabel}}</th>
+                            {{#cells}}
+                            <td class="{{#currentappointment}}is-current-appointment{{/currentappointment}}{{#conflict}}is-booked-time{{/conflict}}{{^hasinterval}}is-empty{{/hasinterval}}">
+                                {{#hasinterval}}
+                                <button type="button" class="labdefence-lab-slot-cell {{#canbook}}is-available{{/canbook}}{{#currentappointment}}is-current-appointment{{/currentappointment}}{{#conflict}}is-booked-time{{/conflict}}"
+                                        data-action="choose-time" data-starttime="{{starttime}}" data-duration="{{duration}}"
+                                        {{^canbook}}disabled{{/canbook}}>
+                                    {{availablelabel}}
+                                </button>
+                                {{/hasinterval}}
+                                {{^hasinterval}}<span class="labdefence-lab-slot-cell is-empty" aria-label="{{availablelabel}}">—</span>{{/hasinterval}}
+                            </td>
+                            {{/cells}}
+                        </tr>
+                        {{/matrixrows}}
+                    </tbody>
+                </table>
+            </div>
+            {{/hasmatrix}}
+            {{^hasmatrix}}
+            <div class="labdefence-lab-empty-week" role="status">
+                <span>{{#str}}labnoavailabilityweekcompact, labdefence{{/str}}</span>
+                {{#hasnearestavailableweek}}<a href="{{nearestavailableurl}}" class="labdefence-lab-button labdefence-lab-button--secondary">{{#str}}labnearestavailableweek, labdefence{{/str}}</a>{{/hasnearestavailableweek}}
+            </div>
+            {{/hasmatrix}}
+        </div>
+
+        <div data-region="availability-list" hidden>
+            <nav class="labdefence-lab-mobile-day-nav" data-region="mobile-day-nav"
+                 data-prev-week-url="{{prevweekurl}}" data-next-week-url="{{nextweekurl}}"
+                 data-has-prev-week="{{#hasprevweek}}1{{/hasprevweek}}{{^hasprevweek}}0{{/hasprevweek}}"
+                 data-has-next-week="{{#hasnextweek}}1{{/hasnextweek}}{{^hasnextweek}}0{{/hasnextweek}}"
+                 data-nearest-available-url="{{nearestavailableurl}}"
+                 data-has-nearest-available="{{#hasnearestavailableweek}}1{{/hasnearestavailableweek}}{{^hasnearestavailableweek}}0{{/hasnearestavailableweek}}"
+                 aria-label="{{#str}}labdatenavigation, labdefence{{/str}}">
+                <button type="button" class="labdefence-lab-button labdefence-lab-button--secondary" data-action="previous-mobile-day" aria-label="{{#str}}labpreviousday, labdefence{{/str}}">‹</button>
+                <span class="labdefence-lab-mobile-day-label">
+                    <strong data-region="mobile-day-date"></strong>
+                    <small data-region="mobile-day-weekday"></small>
+                </span>
+                <button type="button" class="labdefence-lab-button labdefence-lab-button--secondary" data-action="next-mobile-day" aria-label="{{#str}}labnextday, labdefence{{/str}}">›</button>
+            </nav>
+            {{#agenda}}
+            <div class="labdefence-lab-agenda-day" data-region="mobile-agenda-day" data-daylabel="{{daylabel}}" data-weekdaylabel="{{weekdaylabel}}" data-datekey="{{datekey}}" data-has-slots="{{#haslots}}1{{/haslots}}{{^haslots}}0{{/haslots}}" data-is-today="{{#istoday}}1{{/istoday}}{{^istoday}}0{{/istoday}}">
+                <h3 class="labdefence-lab-agenda-date"><strong>{{daylabel}}</strong><small>{{weekdaylabel}}</small></h3>
+                <div class="labdefence-lab-agenda-list">
+                    {{#slots}}
+                    <button type="button" class="labdefence-lab-agenda-row {{^canbook}}is-full{{/canbook}} {{#currentappointment}}is-booked-time{{/currentappointment}} {{#conflict}}is-booked-time{{/conflict}}"
+                            data-action="choose-time" data-starttime="{{starttime}}" data-duration="{{duration}}"
+                            {{^canbook}}disabled{{/canbook}}>
+                        <span class="labdefence-lab-agenda-time">{{timelabel}}</span>
+                        <span class="labdefence-lab-badge {{#canbook}}labdefence-lab-badge--success{{/canbook}}{{#currentappointment}}labdefence-lab-badge--info{{/currentappointment}}{{#conflict}}labdefence-lab-badge--info{{/conflict}}{{^canbook}}{{^conflict}}{{^currentappointment}}labdefence-lab-badge--neutral{{/currentappointment}}{{/conflict}}{{/canbook}}">{{availablelabel}}</span>
+                        <span class="labdefence-lab-chevron" aria-hidden="true"></span>
+                    </button>
+                    {{/slots}}
+                    {{^haslots}}
+                    <div class="labdefence-lab-mobile-empty-day">
+                        <span>{{#str}}labmobileemptyday, labdefence{{/str}}</span>
+                        <button type="button" class="labdefence-lab-button labdefence-lab-button--secondary" data-action="next-available-mobile-day">{{#str}}labnextavailableday, labdefence{{/str}}</button>
+                    </div>
+                    {{/haslots}}
+                </div>
+            </div>
+            {{/agenda}}
+        </div>
+    </section>
+</div>
