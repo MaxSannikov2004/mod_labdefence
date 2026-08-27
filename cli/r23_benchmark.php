@@ -213,6 +213,7 @@ $bench('lab grade summary', static function() use ($DB, $labdefenceid): int {
 
 if ($models) {
     echo "\nReal presentation models (3 iterations; catches PHP/N+1 costs)\n";
+    require_once($CFG->dirroot . '/mod/labdefence/constants.php');
     require_once($CFG->dirroot . '/mod/labdefence/locallib.php');
     $cm = get_coursemodule_from_instance('labdefence', $labdefenceid, $courseid, false, MUST_EXIST);
     $instance = (object)[
@@ -221,18 +222,21 @@ if ($models) {
         'cm' => $cm,
         'context' => context_module::instance((int)$cm->id),
     ];
-    $modelbench = static function(string $name, callable $callback) use ($stats): void {
+    $modelbench = static function(string $name, callable $callback) use ($stats, $DB): void {
         $callback();
         $samples = [];
         $rows = 0;
+        $queries = 0;
         for ($i = 0; $i < 3; $i++) {
+            $beforequeries = $DB->perf_get_queries();
             $started = hrtime(true);
             $rows = (int)$callback();
             $samples[] = (hrtime(true) - $started) / 1_000_000;
+            $queries = max($queries, $DB->perf_get_queries() - $beforequeries);
         }
         $s = $stats($samples);
-        printf("%-30s rows=%-6d min=%7.2fms p50=%7.2fms p95=%7.2fms max=%7.2fms avg=%7.2fms\n",
-            $name, $rows, $s['min'], $s['p50'], $s['p95'], $s['max'], $s['avg']);
+        printf("%-30s rows=%-6d queries=%-5d min=%7.2fms p50=%7.2fms p95=%7.2fms max=%7.2fms avg=%7.2fms\n",
+            $name, $rows, $queries, $s['min'], $s['p50'], $s['p95'], $s['max'], $s['avg']);
     };
 
     $studentid = (int)reset($studentids);
