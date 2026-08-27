@@ -199,6 +199,9 @@ class student_page {
             'agenda' => $availability['agenda'],
             'matrixdates' => $availability['matrixdates'],
             'matrixrows' => $availability['matrixrows'],
+            'matrixcompactrows' => $availability['matrixcompactrows'],
+            'availabilityteachers' => $availability['teachers'],
+            'hasavailabilityteachers' => !empty($availability['teachers']),
             'hasmatrix' => !empty($availability['matrixrows']),
             'hasavailability' => $availability['hasavailability'],
             'weeklabel' => $availability['weeklabel'],
@@ -272,7 +275,8 @@ class student_page {
         global $DB;
 
         $empty = [
-            'agenda' => [], 'matrixdates' => [], 'matrixrows' => [], 'hasavailability' => false,
+            'agenda' => [], 'matrixdates' => [], 'matrixrows' => [], 'matrixcompactrows' => [],
+            'teachers' => [], 'hasavailability' => false,
             'weeklabel' => '', 'prevweekurl' => '', 'nextweekurl' => '',
         ];
         if (!$labitemid) {
@@ -288,7 +292,7 @@ class student_page {
         }
 
         $base = labdefence_labdefence_validate_booking($labdefence, $labitemid, $groupid ? null : $userid,
-            $groupid ?: null, 0, null, $sourceslotid);
+            $groupid ?: null, null, $sourceslotid);
         if (!$base['ok']) {
             return self::week_shell($cm, $weekoffset, $empty);
         }
@@ -301,6 +305,12 @@ class student_page {
         if (!$slots) {
             return self::week_shell($cm, $weekoffset, $empty);
         }
+        // Preload the subject's active appointments once for the visible week. Calling
+        // labdefence_labdefence_find_time_conflict() for every slot caused a classic N+1
+        // on dense 5/10/15-minute schedules.
+        $subjectconflicts = self::subject_active_conflicts(
+            $labdefence, $userid, $groupid, $from, $to, $sourceslotid
+        );
         $slotids = array_map('intval', array_keys($slots));
         [$insql, $inparams] = $DB->get_in_or_equal($slotids, SQL_PARAMS_NAMED, 'studentavail');
 
@@ -351,9 +361,9 @@ class student_page {
             if ($hardreason !== null) {
                 continue;
             }
-            $conflict = labdefence_labdefence_find_time_conflict((int)$labdefence->id,
-                (int)$slot->starttime, (int)$slot->duration, $groupid ? null : $userid, $groupid ?: null,
-                $sourceslotid, 0);
+            $conflict = self::preloaded_time_conflict(
+                $subjectconflicts, (int)$slot->starttime, (int)$slot->duration
+            );
             $key = (int)$slot->starttime . ':' . (int)$slot->duration;
             if (!isset($intervals[$key])) {
                 $end = (int)$slot->starttime + (int)$slot->duration;
@@ -367,6 +377,7 @@ class student_page {
                     'timelabel' => userdate((int)$slot->starttime, '%H:%M') . '–' . userdate($end, '%H:%M'),
                     'available' => 0, 'canbook' => false, 'canqueue' => false, 'conflict' => false,
                     'currentappointment' => false, 'conflictlabel' => '', 'options' => [],
+                    'intervalkey' => $key,
                 ];
             }
             if ($sourceslotid > 0 && $sourceslotid === (int)$slot->id) {
@@ -416,6 +427,9 @@ class student_page {
                         'teacher' => $trainer['name'],
                         'free' => $free,
                         'location' => self::public_location_label($slot),
+                        'starttime' => (int)$slot->starttime,
+                        'duration' => (int)$slot->duration,
+                        'timelabel' => $intervals[$key]['timelabel'],
                     ];
                 }
             }
@@ -443,37 +457,265 @@ class student_page {
         unset($interval);
         $agenda = self::agenda_days($from, $byday);
 
+        // Keep the precise intervals for the list/modal, but aggregate the desktop matrix by
+        // visible start time. Parallel slots with different durations must never disappear behind
+        // the first matching row. A second 30-minute matrix is the default compact view: slot
+        // granularity (5/10/15 minutes) no longer determines the page height.
+        foreach ($intervals as &$interval) {
+            $freeoptions = array_values(array_filter($interval['options'], static function(array $option): bool {
+                return !empty($option['free']);
+            }));
+            $interval['intervalkeys'] = (string)$interval['intervalkey'];
+            $interval['freeoptioncount'] = count($freeoptions);
+            $interval['teacherids'] = implode(',', array_values(array_unique(array_map(static function(array $option): int {
+                return (int)$option['teacherid'];
+            }, $freeoptions))));
+            $interval['teachersummary'] = self::teacher_summary($freeoptions);
+            $interval['optionlabel'] = count($freeoptions) > 1
+                ? get_string('laboptionscount', 'labdefence', count($freeoptions))
+                : $interval['availablelabel'];
+        }
+        unset($interval);
+
+        $teacheroptions = [];
+        foreach ($intervals as $interval) {
+            foreach ($interval['options'] as $option) {
+                $teacherid = (int)($option['teacherid'] ?? 0);
+                if ($teacherid > 0 && !isset($teacheroptions[$teacherid])) {
+                    $teacheroptions[$teacherid] = [
+                        'id' => $teacherid,
+                        'name' => (string)$option['teacher'],
+                    ];
+                }
+            }
+        }
+        uasort($teacheroptions, static function(array $a, array $b): int {
+            return strcasecmp($a['name'], $b['name']);
+        });
+
         $dates = self::matrix_dates($from);
         $times = [];
+        $buckets = [];
         foreach ($intervals as $interval) {
             $startlabel = userdate((int)$interval['starttime'], '%H:%M');
             $times[$startlabel] = $startlabel;
+            [$hour, $minute] = array_map('intval', explode(':', $startlabel));
+            $startminute = $hour * 60 + $minute;
+            $bucketstart = intdiv($startminute, 30) * 30;
+            $buckets[$bucketstart] = $bucketstart;
         }
         ksort($times, SORT_STRING);
+        ksort($buckets, SORT_NUMERIC);
+
         $matrixrows = [];
         foreach ($times as $timelabel) {
             $cells = [];
             foreach ($dates as $date) {
-                $match = null;
-                foreach ($intervals as $interval) {
-                    if ($interval['datekey'] === $date['datekey'] && userdate((int)$interval['starttime'], '%H:%M') === $timelabel) {
-                        $match = $interval;
-                        break;
-                    }
-                }
-                if ($match) {
-                    $cells[] = $match + ['hasinterval' => true];
-                } else {
-                    $cells[] = ['hasinterval' => false, 'availablelabel' => get_string('labslotnone', 'labdefence')];
-                }
+                $matches = array_values(array_filter($intervals, static function(array $interval) use ($date, $timelabel): bool {
+                    return $interval['datekey'] === $date['datekey']
+                        && userdate((int)$interval['starttime'], '%H:%M') === $timelabel;
+                }));
+                $cells[] = self::matrix_cell($matches);
             }
             $matrixrows[] = ['timelabel' => $timelabel, 'cells' => $cells];
         }
+
+        $matrixcompactrows = [];
+        foreach ($buckets as $bucketstart) {
+            $bucketend = $bucketstart + 30;
+            $cells = [];
+            foreach ($dates as $date) {
+                $matches = array_values(array_filter($intervals, static function(array $interval) use ($date, $bucketstart, $bucketend): bool {
+                    if ($interval['datekey'] !== $date['datekey']) {
+                        return false;
+                    }
+                    $label = userdate((int)$interval['starttime'], '%H:%M');
+                    [$hour, $minute] = array_map('intval', explode(':', $label));
+                    $startminute = $hour * 60 + $minute;
+                    return $startminute >= $bucketstart && $startminute < $bucketend;
+                }));
+                $cells[] = self::matrix_cell($matches);
+            }
+            $matrixcompactrows[] = [
+                'timelabel' => self::minute_label($bucketstart) . '–' . self::minute_label($bucketend),
+                'cells' => $cells,
+            ];
+        }
+
         $empty['agenda'] = $agenda;
         $empty['matrixdates'] = $dates;
         $empty['matrixrows'] = $matrixrows;
+        $empty['matrixcompactrows'] = $matrixcompactrows;
+        $empty['teachers'] = array_values($teacheroptions);
         $empty['hasavailability'] = !empty($intervals);
         return self::week_shell($cm, $weekoffset, $empty);
+    }
+
+    /**
+     * Load active subject appointments that can conflict with a bounded availability range.
+     *
+     * @return array<int,array{kind:string,slotid:int,labitemid:int,starttime:int,duration:int}>
+     */
+    private static function subject_active_conflicts(\stdClass $labdefence, int $userid, int $groupid,
+            int $from, int $to, int $excludeappointmentslotid): array {
+        global $DB;
+
+        $subjectid = $groupid ? $groupid : $userid;
+        if ($subjectid <= 0 || $to <= $from) {
+            return [];
+        }
+        $params = [
+            'labdefenceid' => (int)$labdefence->id,
+            'subjectid' => $subjectid,
+            'rangestart' => $from,
+            'rangeend' => $to,
+        ];
+        $subjectwhere = $groupid ? 'a.groupid = :subjectid' : 'a.userid = :subjectid';
+        $exclude = '';
+        if ($excludeappointmentslotid > 0) {
+            $exclude = ' AND a.slotid <> :excludeappointmentslotid';
+            $params['excludeappointmentslotid'] = $excludeappointmentslotid;
+        }
+        $rows = $DB->get_records_sql(
+            'SELECT a.id, a.slotid, a.labitemid, s.starttime, s.duration
+               FROM {labdefence_slot_appointments} a
+               JOIN {labdefence_slots} s ON s.id = a.slotid
+              WHERE s.labdefenceid = :labdefenceid
+                AND ' . $subjectwhere . '
+                AND a.attended IS NULL
+                AND s.starttime < :rangeend
+                AND (s.starttime + s.duration) > :rangestart' . $exclude . '
+           ORDER BY s.starttime ASC, a.id ASC',
+            $params
+        );
+        $result = [];
+        foreach ($rows as $row) {
+            $result[] = [
+                'kind' => 'appointment',
+                'slotid' => (int)$row->slotid,
+                'labitemid' => (int)$row->labitemid,
+                'starttime' => (int)$row->starttime,
+                'duration' => (int)$row->duration,
+            ];
+        }
+        return $result;
+    }
+
+    /** Return the first overlap from a preloaded conflict list. */
+    private static function preloaded_time_conflict(array $conflicts, int $starttime, int $duration): ?array {
+        if ($duration <= 0) {
+            return null;
+        }
+        $endtime = $starttime + $duration;
+        foreach ($conflicts as $conflict) {
+            $conflictstart = (int)$conflict['starttime'];
+            if ($conflictstart >= $endtime) {
+                break;
+            }
+            if ($conflictstart + (int)$conflict['duration'] > $starttime) {
+                return $conflict;
+            }
+        }
+        return null;
+    }
+
+    /** Aggregate one or more precise intervals into a single matrix cell. */
+    private static function matrix_cell(array $intervals): array {
+        if (!$intervals) {
+            return [
+                'hasinterval' => false,
+                'availablelabel' => get_string('labslotnone', 'labdefence'),
+                'optionlabel' => '',
+                'teachersummary' => '',
+                'intervalkeys' => '',
+                'teacherids' => '',
+                'canbook' => false,
+                'currentappointment' => false,
+                'conflict' => false,
+            ];
+        }
+
+        $freeoptions = [];
+        $keys = [];
+        $available = 0;
+        $canbook = false;
+        $current = false;
+        $hasconflict = false;
+        $conflictlabel = '';
+        foreach ($intervals as $interval) {
+            $keys[] = (string)$interval['intervalkey'];
+            $available += max(0, (int)($interval['available'] ?? 0));
+            $canbook = $canbook || !empty($interval['canbook']);
+            $current = $current || !empty($interval['currentappointment']);
+            if (!empty($interval['conflict'])) {
+                $hasconflict = true;
+                if ($conflictlabel === '') {
+                    $conflictlabel = (string)($interval['conflictlabel'] ?? '');
+                }
+            }
+            foreach ($interval['options'] as $option) {
+                if (!empty($option['free'])) {
+                    $freeoptions[] = $option;
+                }
+            }
+        }
+        $teacherids = array_values(array_unique(array_map(static function(array $option): int {
+            return (int)$option['teacherid'];
+        }, $freeoptions)));
+        $optioncount = count($freeoptions);
+        if ($canbook) {
+            $availablelabel = self::places_label($available);
+            $optionlabel = $optioncount > 1
+                ? get_string('laboptionscount', 'labdefence', $optioncount)
+                : $availablelabel;
+        } else if ($current) {
+            $availablelabel = get_string('labslotcurrentbooking', 'labdefence');
+            $optionlabel = $availablelabel;
+        } else if ($hasconflict) {
+            $availablelabel = $conflictlabel ?: get_string('labslotbusyother', 'labdefence');
+            $optionlabel = $availablelabel;
+        } else {
+            $availablelabel = get_string('labplacesfull', 'labdefence');
+            $optionlabel = $availablelabel;
+        }
+        return [
+            'hasinterval' => true,
+            'canbook' => $canbook,
+            'currentappointment' => $current && !$canbook,
+            'conflict' => $hasconflict && !$canbook,
+            'availablelabel' => $availablelabel,
+            'optionlabel' => $optionlabel,
+            'teachersummary' => self::teacher_summary($freeoptions),
+            'intervalkeys' => implode(',', $keys),
+            'teacherids' => implode(',', $teacherids),
+            'freeoptioncount' => $optioncount,
+        ];
+    }
+
+    /** Compact teacher line for a matrix cell. */
+    private static function teacher_summary(array $options): string {
+        $names = [];
+        foreach ($options as $option) {
+            $name = trim((string)($option['teacher'] ?? ''));
+            if ($name !== '' && !in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+        }
+        if (!$names) {
+            return '';
+        }
+        $visible = array_slice($names, 0, 2);
+        $summary = implode(', ', $visible);
+        if (count($names) > 2) {
+            $summary .= ' +' . (count($names) - 2);
+        }
+        return $summary;
+    }
+
+    /** Convert minutes since midnight to HH:MM without binding display density to slot duration. */
+    private static function minute_label(int $minute): string {
+        $minute = max(0, min(24 * 60, $minute));
+        return sprintf('%02d:%02d', intdiv($minute, 60), $minute % 60);
     }
 
     /** Add week navigation metadata. */
@@ -555,7 +797,7 @@ class student_page {
             return [];
         }
         $base = labdefence_labdefence_validate_booking($labdefence, $labitemid, $groupid ? null : $userid,
-            $groupid ?: null, 0, null, $sourceslotid);
+            $groupid ?: null, null, $sourceslotid);
         if (!$base['ok']) {
             return [];
         }
@@ -568,6 +810,9 @@ class student_page {
         if (!$slots) {
             return [];
         }
+        $subjectconflicts = self::subject_active_conflicts(
+            $labdefence, $userid, $groupid, $from, $to, $sourceslotid
+        );
         $slotids = array_map('intval', array_keys($slots));
         [$insql, $inparams] = $DB->get_in_or_equal($slotids, SQL_PARAMS_NAMED, 'calavail');
 
@@ -612,9 +857,8 @@ class student_page {
                     $groupid ? null : $userid, $groupid ?: null, $sourceslotid ? [$sourceslotid] : []) !== null) {
                 continue;
             }
-            if (labdefence_labdefence_find_time_conflict((int)$labdefence->id,
-                    (int)$slot->starttime, (int)$slot->duration, $groupid ? null : $userid, $groupid ?: null,
-                    $sourceslotid, 0)) {
+            if (self::preloaded_time_conflict(
+                    $subjectconflicts, (int)$slot->starttime, (int)$slot->duration)) {
                 continue;
             }
             $slottrainers = $trainers[(int)$slot->id] ?? [];
