@@ -446,18 +446,30 @@ echo $OUTPUT->footer();
 }
 
 if ($view === 'day') {
-    if (!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date)) {
-        $date = (new DateTimeImmutable('today', $tz))->format('Y-m-d');
-    }
-    try {
-        $day = new DateTimeImmutable($date . ' 00:00:00', $tz);
-    } catch (Throwable $e) {
+    $day = labdefence_schedule_parse_local_date($date, $tz);
+    if ($day === null) {
         $day = new DateTimeImmutable('today', $tz);
     }
-    $nextday = $day->modify('+1 day');
-    $rows = schedule_query::get_range($labdefence, $day->getTimestamp(), $nextday->getTimestamp(), $trainerid);
+
+    // The teacher view keeps one operational day in the dense lane table, but the
+    // surrounding navigation is a full week. This makes empty days understandable,
+    // keeps trainer columns stable and provides a native calendar picker.
+    $week = $day->modify('monday this week');
+    $weekend = $week->modify('+7 days');
+    $dayend = $day->modify('+1 day');
+    $weekrows = schedule_query::get_range(
+        $labdefence,
+        $week->getTimestamp(),
+        $weekend->getTimestamp(),
+        $trainerid
+    );
+    $rows = array_values(array_filter($weekrows, static function(array $row) use ($day, $dayend): bool {
+        $starttime = (int)$row['slot']->starttime;
+        return $starttime >= $day->getTimestamp() && $starttime < $dayend->getTimestamp();
+    }));
+
     $lanes = [];
-    foreach ($rows as $row) {
+    foreach ($weekrows as $row) {
         $hasambiguous = false;
         foreach ($row['appointments'] as $appointment) {
             if (empty($appointment['teacherapplicantid']) && count($row['trainers']) !== 1) {
@@ -479,6 +491,18 @@ if ($view === 'day') {
         $lanes[(int)$USER->id] = fullname($USER, true);
     }
     asort($lanes, SORT_NATURAL | SORT_FLAG_CASE);
+
+    $weekcounts = [];
+    for ($offset = 0; $offset < 7; $offset++) {
+        $weekcounts[$week->modify('+' . $offset . ' days')->format('Y-m-d')] = 0;
+    }
+    foreach ($weekrows as $row) {
+        $rowdate = (new DateTimeImmutable('@' . (int)$row['slot']->starttime))->setTimezone($tz)->format('Y-m-d');
+        if (array_key_exists($rowdate, $weekcounts)) {
+            $weekcounts[$rowdate]++;
+        }
+    }
+
     $cells = [];
     $times = [];
     foreach ($rows as $row) {
@@ -507,32 +531,104 @@ if ($view === 'day') {
     echo $OUTPUT->header();
     echo html_writer::start_div('labdefence-labdefence labdefence-labdefence--coordinator labdefence-labdefence--wide');
     echo labdefence_schedule_nav($cmid, 'day', $context);
-    $prev = $day->modify('-1 day')->format('Y-m-d');
-    $next = $day->modify('+1 day')->format('Y-m-d');
+
     $today = new DateTimeImmutable('today', $tz);
     $daybase = ['id' => $cmid, 'view' => 'day'];
     if ($trainerid > 0) {
         $daybase['trainerid'] = $trainerid;
     }
-    $daynav = html_writer::link(
-        new moodle_url('/mod/labdefence/schedule.php', $daybase + ['date' => $prev]),
+
+    $weeknav = html_writer::start_div('labdefence-teacher-week-toolbar');
+    $weeknav .= html_writer::start_div('labdefence-teacher-week-actions');
+    $weeknav .= html_writer::link(
+        new moodle_url('/mod/labdefence/schedule.php', $daybase + ['date' => $day->modify('-7 days')->format('Y-m-d')]),
         '←',
         ['class' => 'labdefence-lab-button labdefence-lab-button--secondary labdefence-period-arrow',
-         'aria-label' => get_string('labpreviousday', 'labdefence')]
+         'aria-label' => get_string('schedulepreviousweek', 'labdefence')]
     );
-    $daynav .= html_writer::link(
+    $weeknav .= html_writer::link(
         new moodle_url('/mod/labdefence/schedule.php', $daybase + ['date' => $today->format('Y-m-d')]),
         get_string('today'),
         ['class' => 'labdefence-lab-button labdefence-lab-button--secondary']
     );
-    $daynav .= html_writer::tag('strong', s($day->format('d.m.Y')), ['class' => 'labdefence-period-label']);
-    $daynav .= html_writer::link(
-        new moodle_url('/mod/labdefence/schedule.php', $daybase + ['date' => $next]),
+    $weeknav .= html_writer::tag(
+        'strong',
+        s(userdate($week->getTimestamp(), '%d.%m') . '–' . userdate($week->modify('+6 days')->getTimestamp(), '%d.%m.%Y')),
+        ['class' => 'labdefence-period-label']
+    );
+    $weeknav .= html_writer::link(
+        new moodle_url('/mod/labdefence/schedule.php', $daybase + ['date' => $day->modify('+7 days')->format('Y-m-d')]),
         '→',
         ['class' => 'labdefence-lab-button labdefence-lab-button--secondary labdefence-period-arrow',
-         'aria-label' => get_string('labnextday', 'labdefence')]
+         'aria-label' => get_string('schedulenextweek', 'labdefence')]
     );
-    echo html_writer::div($daynav, 'labdefence-schedule-period-nav mb-2');
+    $weeknav .= html_writer::end_div();
+
+    $picker = html_writer::start_tag('form', [
+        'method' => 'get',
+        'action' => (new moodle_url('/mod/labdefence/schedule.php'))->out(false),
+        'class' => 'labdefence-teacher-date-picker',
+    ]);
+    $picker .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'id', 'value' => $cmid]);
+    $picker .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'view', 'value' => 'day']);
+    if ($trainerid > 0) {
+        $picker .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'trainerid', 'value' => $trainerid]);
+    }
+    $picker .= html_writer::tag('label', get_string('scheduledatepickeropen', 'labdefence'), [
+        'for' => 'labdefence-teacher-date',
+        'class' => 'sr-only',
+    ]);
+    $picker .= html_writer::empty_tag('input', [
+        'type' => 'date',
+        'id' => 'labdefence-teacher-date',
+        'name' => 'date',
+        'value' => $day->format('Y-m-d'),
+        'class' => 'form-control labdefence-teacher-date-input',
+    ]);
+    $picker .= html_writer::tag('button',
+        $OUTPUT->pix_icon('i/calendar', '') . s(get_string('schedulepickdate', 'labdefence')),
+        ['type' => 'submit', 'class' => 'labdefence-lab-button labdefence-lab-button--secondary']);
+    $picker .= html_writer::end_tag('form');
+    $weeknav .= $picker;
+    $weeknav .= html_writer::end_div();
+    echo $weeknav;
+
+    $strip = html_writer::start_div('labdefence-teacher-week-strip', [
+        'role' => 'navigation',
+        'aria-label' => get_string('scheduleweekpicker', 'labdefence'),
+    ]);
+    for ($offset = 0; $offset < 7; $offset++) {
+        $stripday = $week->modify('+' . $offset . ' days');
+        $stripdate = $stripday->format('Y-m-d');
+        $count = $weekcounts[$stripdate] ?? 0;
+        $weekday = userdate($stripday->getTimestamp(), '%a');
+        $label = html_writer::span(s($weekday), 'labdefence-teacher-week-dayname')
+            . html_writer::span(s($stripday->format('d.m')), 'labdefence-teacher-week-date')
+            . html_writer::span(
+                get_string('scheduleslotcountshort', 'labdefence', $count),
+                'labdefence-teacher-week-count'
+            );
+        $classes = 'labdefence-teacher-week-day';
+        if ($stripdate === $day->format('Y-m-d')) {
+            $classes .= ' is-active';
+        }
+        if ($stripdate === $today->format('Y-m-d')) {
+            $classes .= ' is-today';
+        }
+        $stripattrs = ['class' => $classes];
+        if ($stripdate === $day->format('Y-m-d')) {
+            $stripattrs['aria-current'] = 'date';
+        }
+        $strip .= html_writer::link(
+            new moodle_url('/mod/labdefence/schedule.php', $daybase + ['date' => $stripdate]),
+            $label,
+            $stripattrs
+        );
+    }
+    $strip .= html_writer::end_div();
+    echo $strip;
+    echo html_writer::div(get_string('scheduledayhelp', 'labdefence'), 'labdefence-lab-help mb-3');
+
     if ($canall) {
         $filter = html_writer::link(
             new moodle_url('/mod/labdefence/schedule.php', [
@@ -550,8 +646,9 @@ if ($view === 'day') {
         );
         echo html_writer::div($filter, 'labdefence-schedule-lane-filter mb-3');
     }
+
     if (!$rows) {
-        echo $OUTPUT->notification(get_string('scheduleempty', 'labdefence'), 'info');
+        echo $OUTPUT->notification(get_string('scheduleemptyday', 'labdefence', userdate($day->getTimestamp(), '%d.%m.%Y')), 'info');
     } else {
         $table = new html_table();
         $table->attributes['class'] = 'generaltable labdefence-day-lanes';
@@ -583,7 +680,7 @@ if ($view === 'day') {
         echo html_writer::div(html_writer::table($table), 'labdefence-day-lanes-wrapper');
     }
     echo html_writer::end_div();
-echo $OUTPUT->footer();
+    echo $OUTPUT->footer();
     exit;
 }
 
