@@ -2,8 +2,8 @@
 
 **Moodle component:** `mod_labdefence`
 **Directory:** `mod/labdefence` (Moodle 4.4–5.0) or `public/mod/labdefence` (Moodle 5.1–5.2 standard layout)
-**Build:** R23.9 standalone final / 2026082702
-**Release:** Lab Defence 1.0-rc1
+**Build:** R23.9.1 UI/load final / 2026082703
+**Release:** Lab Defence 1.0-rc1 (R23.9.1 UI/load final)
 **Declared Moodle range:** 4.4–5.2
 **Maturity:** Beta
 
@@ -30,6 +30,8 @@ R23.8.17 removes all outbound communication from the activity. `mod_labdefence` 
 ## Compatibility note
 
 The package remains `MATURITY_BETA`. Before production rollout, test installation/upgrade, housekeeping cron, Gradebook, calendar events, backup/restore, AJAX services, group booking/grading, Privacy API and the relevant PHPUnit/Behat scenarios on the exact Moodle branch and database used in production.
+
+For pre-pilot performance work, use `cli/r23_scenario.php --profile=load` to seed a disposable QA fixture, `cli/r23_benchmark.php` for read-model/database timing, and `tests/load/k6_labdefence.js` for authenticated read-only HTTP concurrency against staging. The k6 test must not be pointed at production.
 
 ---
 
@@ -59,7 +61,7 @@ The fork now uses the independent `mod_labdefence` technical identity. Its labor
 - per-laboratory grading and report-readiness checks;
 - reusable classroom/online meeting resources;
 - attendance and Gradebook projection;
-- classic appointment scheduling when Lab Defence mode is disabled.
+- standalone direct-booking workflows for laboratory defences (legacy Organizer mode/queue paths are removed).
 
 
 Privacy API
@@ -71,10 +73,9 @@ The plugin fully implements the Moodle Privacy API. In this R23.3 fork, if the o
 Lab Defence meeting places
 --------------------------
 
-The current R23 product policy exposes only two reusable meeting-place kinds: **Classroom** and
-**KonturTalk**. Older Teams/Zoom/Google Meet/custom/hybrid resource rows are preserved only as
-disabled historical provenance during upgrade/restore; already materialized slot location/link
-snapshots are not rewritten.
+The current R23.9 product policy exposes reusable **Classroom** and generic **online meeting** places.
+Older provider-specific legacy rows are preserved only as disabled historical provenance during
+upgrade/restore; already materialized slot location/link snapshots are not rewritten.
 
 
 Testing and staging

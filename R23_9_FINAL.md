@@ -1,6 +1,6 @@
-# Lab Defence R23.9 final
+# Lab Defence R23.9.1 final
 
-Standalone-cleanup final for build `2026082702`.
+Standalone-cleanup and UI/load-test final for build `2026082703`.
 
 ## Completed cleanup
 
@@ -22,3 +22,13 @@ Restore compatibility follows the same rule: `restore_labdefence_stepslib.php` k
 ## Validation scope
 
 The release package is checked with filesystem-level PHP syntax validation, JavaScript syntax validation, XML/schema consistency checks, CSS parsing, language duplicate checks, stale-reference scans and the R23 source-integrity manifest. A real Moodle staging installation is still required for full PHPUnit/Behat, database-engine and browser-level acceptance on the target Moodle version.
+
+
+## R23.9.1 UI and pre-pilot load gate
+
+- Existing Builder availability is now merged into readable contiguous trainer ranges instead of rendering dense 15-minute grey stacks.
+- Existing ranges are interactive: hover exposes a complete native tooltip and click opens an accessible detail popover with trainers, covered dates, slot count and location.
+- Draft availability is marked before Preview when it overlaps existing slots for the selected trainer(s). The Builder also shows privacy-safe Moodle-calendar busy windows for selected trainers; event titles are never exposed. The server-side Preview remains authoritative for exact duplicates and conflicts.
+- “Day × trainers” is renamed to “Trainer schedule” / “Расписание преподавателей”. It retains the dense one-day lane table but adds a seven-day strip, week switching, per-day slot counts and a native date picker.
+- Laboratory work and meeting-place administration use the same compact Lab Defence page header, cards, actions, icons and primary button colour. Duplicate explanatory headings/help were removed.
+- `tests/load/k6_labdefence.js` adds a read-only authenticated HTTP concurrency test for QA fixtures created by `cli/r23_scenario.php --profile=load`.

@@ -861,3 +861,13 @@ appointment events
 - Kept booking history stable when a higher report becomes eligible later; the modal shows the newer available level separately.
 - Extended backup/restore, privacy export, CLI preflight/health checks and regression tests for report variants.
 - Preserved legacy zero/single-Assignment laboratory behaviour without forcing existing courses into variant mode.
+
+
+### 2026082703 — R23.9.1 schedule clarity and pre-pilot load gate
+
+- Merged contiguous existing trainer slots in the visual Builder into one readable range with trainer/date/count/location details.
+- Added early visual overlap warnings when a selected trainer already has Lab Defence slots in the draft interval; server Preview remains authoritative.
+- Added privacy-safe trainer calendar-busy overlays in Builder without exposing Moodle calendar event titles.
+- Reworked the trainer schedule view around a full Monday–Sunday navigator with per-day counts and a native date picker while keeping the operational day-by-trainer table.
+- Unified laboratory-work and meeting-place administration styling, actions, icons and button colours and removed duplicate explanatory headings.
+- Added a read-only authenticated k6 harness for staging HTTP concurrency on top of the existing load fixture and DB benchmark.
