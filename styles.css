@@ -4433,3 +4433,27 @@ body.path-mod-labdefence.labdefence-labdefence-wide-page #region-main {
         width: 100%;
     }
 }
+
+/* R23.9.2 preview2: keep the planner teacher autocomplete above the timetable canvas. */
+.path-mod-labdefence .labdefence-planner-teacherbar {
+    position: relative;
+    z-index: 40;
+    overflow: visible;
+}
+.path-mod-labdefence .labdefence-planner-teacher-control,
+.path-mod-labdefence .labdefence-planner-teacher-control .felement,
+.path-mod-labdefence .labdefence-planner-teacher-control .form-autocomplete-selection,
+.path-mod-labdefence .labdefence-builder-form--planner #fitem_id_trainerids {
+    position: relative;
+    z-index: 41;
+    overflow: visible;
+}
+.path-mod-labdefence .labdefence-planner-teacher-control .form-autocomplete-suggestions,
+.path-mod-labdefence .labdefence-builder-form--planner #fitem_id_trainerids .form-autocomplete-suggestions {
+    z-index: 1080 !important;
+}
+.path-mod-labdefence .labdefence-planner-grid,
+.path-mod-labdefence .labdefence-planner-workspace--canvas-only {
+    position: relative;
+    z-index: 1;
+}
