@@ -30,8 +30,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version = 2026082704;
-$plugin->release = 'Lab Defence 1.0-rc2 (R23.9.2 parallel/compact preview)'; // User-friendly version number.
+$plugin->version = 2026082801;
+$plugin->release = 'Lab Defence 1.0-rc2 (R23.9.2 parallel/compact preview2)'; // User-friendly version number.
 $plugin->maturity = MATURITY_BETA;
 $plugin->requires = 2024042200; // Requires this Moodle version.
 $plugin->supported = [404, 502]; // Supported branch range: Moodle 4.4 through 5.2.
